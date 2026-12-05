@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="station_leg_pair" params="x">
+    <xacro:model_box id="leg_${x}_left" xyz="${x} 0.505 0.57" size="0.060 0.060 1.14" material="frame"/>
+    <xacro:model_box id="leg_${x}_right" xyz="${x} -0.505 0.57" size="0.060 0.060 1.14" material="frame"/>
+    <xacro:model_box id="foot_${x}_left" xyz="${x} 0.505 0.009" size="0.110 0.090 0.018" material="steel"/>
+    <xacro:model_box id="foot_${x}_right" xyz="${x} -0.505 0.009" size="0.110 0.090 0.018" material="steel"/>
+  </xacro:macro>
+
+  <xacro:macro name="refill_station" params="parent xyz spout_extension:=0.0">
+    <link name="refill_station">
+      <xacro:station_leg_pair x="-0.565"/>
+      <xacro:station_leg_pair x="0.565"/>
+      <xacro:model_box id="left_sill" xyz="0 0.505 1.088" size="1.23 0.063 0.082" material="frame"/>
+      <xacro:model_box id="right_sill" xyz="0 -0.505 1.088" size="1.23 0.063 0.082" material="frame"/>
+      <xacro:model_box id="rear_brace" xyz="-0.56 0 0.660" size="0.058 1.03 0.064" material="frame"/>
+      <xacro:model_box id="front_beam" xyz="0.55 0 1.15" size="0.065 1.03 0.045" material="frame"/>
+      <xacro:model_box id="rear_beam" xyz="-0.55 0 1.15" size="0.065 1.03 0.045" material="frame"/>
+      <xacro:model_box id="left_guide" xyz="0.40 0.381 0.044" size="0.43 0.048 0.088" material="gate"/>
+      <xacro:model_box id="right_guide" xyz="0.40 -0.381 0.044" size="0.43 0.048 0.088" material="gate"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="refill_station" xyz="${xyz}"/>
+    <link name="station_hopper">
+      <xacro:hopper_walls tx="1.10" ty="0.95" bx="1.10" by="0.16" wedge="0.62" straight="0.58" wall="0.008" material="station"/>
+      <xacro:model_box id="lid" xyz="0 0 1.217" size="1.13 0.98 0.034" material="station"/>
+      <xacro:model_box id="fill_hatch" xyz="-0.22 0 1.24" size="0.39 0.48 0.018" material="steel"/>
+      <xacro:model_box id="extraction_trough" xyz="0.062 0 -0.033" size="1.226 0.17 0.064" material="steel"/>
+      <xacro:model_cylinder id="loading_sleeve" xyz="0.67 0 ${-0.085-float(spout_extension)/2}"
+        radius="0.051" length="${0.105+float(spout_extension)}" material="hose"/>
+    </link>
+    <xacro:fixed_mount parent="refill_station" child="station_hopper" xyz="0 0 1.10"/>
+  </xacro:macro>
+</robot>

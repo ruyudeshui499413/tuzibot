@@ -1,0 +1,96 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <material name="rgb_camera_body"><color rgba="0.12 0.36 0.57 1"/></material>
+  <material name="rgb_camera_lens"><color rgba="0.12 0.70 0.90 1"/></material>
+
+  <xacro:macro name="rgb_camera" params="id parent xyz rpy depth width height lens_radius">
+    <xacro:property name="lens_face" value="${depth/2+0.005}"/>
+    <link name="${id}">
+      <xacro:model_box id="camera_housing" xyz="0 0 0" size="${depth} ${width} ${height}" material="rgb_camera_body"/>
+      <xacro:model_cylinder id="camera_lens" xyz="${depth/2+0.0025} 0 0" radius="${lens_radius}"
+        length="0.005" rpy="0 ${pi/2} 0" material="rgb_camera_lens"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="${id}" xyz="${xyz}" rpy="${rpy}"/>
+    <link name="${id}_optical_frame"/>
+    <xacro:fixed_mount parent="${id}" child="${id}_optical_frame"
+      xyz="${lens_face} 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  </xacro:macro>
+
+  <xacro:macro name="floor_line_camera" params="id parent end">
+    <xacro:property name="pitch" value="${5*pi/12}"/>
+    <xacro:property name="camera_depth" value="0.030"/>
+    <xacro:property name="body_z" value="${0.065+(camera_depth/2+0.005)*sin(pitch)}"/>
+    <link name="${id}_guard">
+      <xacro:model_box id="mount_tab" xyz="-0.026 0 0.015" size="0.056 0.046 0.008" material="steel"/>
+      <xacro:model_box id="shade_left" xyz="0 0.025 -0.010" size="0.038 0.004 0.022" material="frame"/>
+      <xacro:model_box id="shade_right" xyz="0 -0.025 -0.010" size="0.038 0.004 0.022" material="frame"/>
+      <xacro:model_box id="diffuse_white_light" xyz="-0.019 0 -0.016" size="0.008 0.040 0.006" material="steel"/>
+    </link>
+    <!-- 前后巡线相机均居中。镜头低于底板，光轴向行进方向偏离铅垂 15°。 -->
+    <xacro:fixed_mount parent="${parent}" child="${id}_guard"
+      xyz="${end*0.420} 0 ${body_z}" rpy="0 0 ${0 if end &gt; 0 else pi}"/>
+    <xacro:rgb_camera id="${id}" parent="${id}_guard"
+      xyz="0 0 0" rpy="0 ${pitch} 0"
+      depth="${camera_depth}" width="0.040" height="0.032" lens_radius="0.009"/>
+  </xacro:macro>
+
+  <xacro:macro name="inspection_camera" params="id parent xyz side">
+    <link name="${id}">
+      <xacro:model_box id="camera_housing" xyz="0 0 0" size="0.069 0.061 0.051" material="frame"/>
+      <xacro:model_cylinder id="camera_lens" xyz="0 0.035 0" radius="0.016" length="0.015"
+        rpy="${pi/2} 0 0" material="buffer"/>
+      <xacro:model_box id="fill_light" xyz="0.052 0.01 0" size="0.027 0.031 0.038" material="steel"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="${id}" xyz="${xyz}" rpy="0 0 ${pi if side &lt; 0 else 0}"/>
+  </xacro:macro>
+
+  <xacro:macro name="robot_services" params="parent side lower_z upper_z">
+    <link name="equipment_mast">
+      <xacro:model_box id="mast_a" xyz="-0.283 0.266 1.057" size="0.044 0.026 1.56" material="frame"/>
+      <xacro:model_box id="mast_b" xyz="-0.283 -0.266 1.057" size="0.044 0.026 1.56" material="frame"/>
+      <xacro:model_box id="crossbar" xyz="-0.28 0 ${upper_z+0.175}" size="0.044 0.53 0.032" material="frame"/>
+      <xacro:model_box id="lower_mount_beam" xyz="-0.055 ${-side*0.255} ${lower_z+0.041}"
+        size="0.488 0.025 0.035" material="frame"/>
+      <xacro:model_box id="upper_mount_beam" xyz="-0.055 ${-side*0.255} ${upper_z+0.041}"
+        size="0.488 0.025 0.035" material="frame"/>
+      <xacro:model_box id="controller" xyz="0.163 0 0.144" size="0.30 0.157 0.105" material="frame"/>
+      <xacro:model_box id="access_panel" xyz="-0.59 0 0.150" size="0.037 0.24 0.115" material="frame"/>
+      <xacro:model_cylinder id="front_lidar" xyz="0.608 0.218 0.373" radius="0.052" length="0.048" material="frame"/>
+      <xacro:model_cylinder id="rear_lidar" xyz="-0.603 0 0.352" radius="0.049" length="0.048" material="frame"/>
+      <xacro:model_cylinder id="mic" xyz="-0.247 ${side*0.222} ${lower_z+0.34}" radius="0.024" length="0.035"
+        rpy="${pi/2} 0 0" material="steel"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="equipment_mast" xyz="0 0 0"/>
+    <xacro:inspection_camera id="lower_inspection_camera" parent="equipment_mast"
+      xyz="-0.282 ${side*0.221} ${lower_z+0.16}" side="${side}"/>
+    <xacro:inspection_camera id="upper_inspection_camera" parent="equipment_mast"
+      xyz="-0.282 ${side*0.221} ${upper_z+0.14}" side="${side}"/>
+  </xacro:macro>
+  <xacro:macro name="compact_services" params="parent camera_parent side lower upper">
+    <link name="compact_electronics">
+      <xacro:model_box id="control_box" xyz="0.3025 ${-side*0.1675} 0.5575"
+        size="0.155 0.175 0.185" material="frame"/>
+      <xacro:model_box id="control_box_bracket" xyz="0.385 ${-side*0.150} 0.465"
+        size="0.072 0.044 0.015" material="steel"/>
+      <xacro:model_box id="front_left_tof" xyz="0.466 0.168 0.307" size="0.016 0.034 0.022" material="steel"/>
+      <xacro:model_box id="front_right_tof" xyz="0.466 -0.168 0.307" size="0.016 0.034 0.022" material="steel"/>
+      <xacro:model_box id="rear_left_tof" xyz="-0.466 0.168 0.307" size="0.016 0.034 0.022" material="steel"/>
+      <xacro:model_box id="rear_right_tof" xyz="-0.466 -0.168 0.307" size="0.016 0.034 0.022" material="steel"/>
+      <xacro:model_cylinder id="mic" xyz="-0.166 ${side*0.225} ${lower+0.32}" radius="0.015" length="0.023"
+        rpy="${pi/2} 0 0" material="steel"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="compact_electronics" xyz="0 0 0"/>
+    <xacro:fixed_rgb_camera id="lower" parent="${camera_parent}" side="${side}" rim="${lower}"/>
+    <xacro:fixed_rgb_camera id="upper" parent="${camera_parent}" side="${side}" rim="${upper}"/>
+  </xacro:macro>
+
+  <xacro:macro name="fixed_rgb_camera" params="id parent side rim">
+    <link name="${id}_rgb_bracket">
+      <xacro:model_box id="rgb_support" xyz="0 0 0" size="0.027 0.027 0.088" material="steel"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="${id}_rgb_bracket" xyz="0.135 ${side*0.248} ${rim+0.139}"/>
+    <xacro:rgb_camera id="${id}_fixed_rgb_camera" parent="${id}_rgb_bracket"
+      xyz="0 ${side*0.017} 0.036" rpy="0 0.24 ${side*pi/2}"
+      depth="0.035" width="0.055" height="0.034" lens_radius="0.010"/>
+  </xacro:macro>
+</robot>

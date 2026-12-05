@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <material name="battery_case"><color rgba="0.22 0.55 0.43 1"/></material>
+  <xacro:property name="steel_deck_z" value="0.102"/>
+
+  <xacro:macro name="prototype_wheel" params="link joint x y radius width">
+    <link name="${link}">
+      <xacro:model_cylinder id="tire" xyz="0 0 0" radius="${radius}"
+        length="${width}" rpy="${pi/2} 0 0" material="rubber"/>
+    </link>
+    <joint name="${joint}" type="continuous">
+      <parent link="welded_chassis"/><child link="${link}"/>
+      <origin xyz="${x} ${y} ${radius}"/><axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="steel_chassis" params="parent side equipment:=true">
+    <xacro:property name="length" value="0.950"/>
+    <xacro:property name="width" value="0.560"/>
+    <xacro:property name="track" value="0.490"/>
+    <xacro:property name="drive_radius" value="0.08255"/>
+    <xacro:property name="thickness" value="0.010"/>
+    <xacro:property name="deck_z" value="${steel_deck_z-thickness/2}"/>
+    <xacro:property name="wheel_opening_length" value="0.220"/>
+    <link name="welded_chassis">
+      <!-- 三个盒体表示同一块平板，两侧在驱动轮处留缺口。 -->
+      <xacro:model_box id="deck_middle" xyz="0 0 ${deck_z}"
+        size="${wheel_opening_length} 0.425 ${thickness}" material="frame"/>
+      <xacro:model_box id="deck_front" xyz="${(length+wheel_opening_length)/4} 0 ${deck_z}"
+        size="${(length-wheel_opening_length)/2} ${width} ${thickness}" material="frame"/>
+      <xacro:model_box id="deck_rear" xyz="${-(length+wheel_opening_length)/4} 0 ${deck_z}"
+        size="${(length-wheel_opening_length)/2} ${width} ${thickness}" material="frame"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="welded_chassis" xyz="0 0 0"/>
+    <xacro:prototype_wheel link="left_drive_wheel" joint="left_wheel_joint" x="0" y="${track/2}" radius="${drive_radius}" width="0.055"/>
+    <xacro:prototype_wheel link="right_drive_wheel" joint="right_wheel_joint" x="0" y="${-track/2}" radius="${drive_radius}" width="0.055"/>
+    <xacro:prototype_wheel link="front_left_caster_wheel" joint="front_left_caster_wheel_joint" x="0.312" y="0.180" radius="0.040" width="0.032"/>
+    <xacro:prototype_wheel link="front_right_caster_wheel" joint="front_right_caster_wheel_joint" x="0.312" y="-0.180" radius="0.040" width="0.032"/>
+    <xacro:prototype_wheel link="rear_left_caster_wheel" joint="rear_left_caster_wheel_joint" x="-0.388" y="0.180" radius="0.040" width="0.032"/>
+    <xacro:prototype_wheel link="rear_right_caster_wheel" joint="rear_right_caster_wheel_joint" x="-0.388" y="-0.180" radius="0.040" width="0.032"/>
+    <xacro:if value="${equipment}">
+      <link name="compact_battery">
+        <xacro:model_box id="side_removable_tray" xyz="0 0 -0.0015" size="0.158 0.198 0.003" material="steel"/>
+        <!-- 25.6 V / 50 Ah 尺寸占位，按所选电池的接头及电流校核。 -->
+        <xacro:model_box id="pack_envelope" xyz="0 0 0.125" size="0.150 0.190 0.250" material="battery_case"/>
+      </link>
+      <xacro:fixed_mount parent="welded_chassis" child="compact_battery" xyz="0.300 ${-side*0.172} ${steel_deck_z+0.003}"/>
+    </xacro:if>
+  </xacro:macro>
+</robot>

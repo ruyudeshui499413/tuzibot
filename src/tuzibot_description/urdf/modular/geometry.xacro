@@ -1,0 +1,90 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <material name="frame"><color rgba="0.16 0.25 0.31 1"/></material>
+  <material name="steel"><color rgba="0.54 0.64 0.69 1"/></material>
+  <material name="rubber"><color rgba="0.10 0.12 0.15 1"/></material>
+  <material name="main"><color rgba="0.16 0.49 0.49 1"/></material>
+  <material name="buffer"><color rgba="0.23 0.57 0.64 1"/></material>
+  <material name="gate"><color rgba="0.91 0.44 0.13 1"/></material>
+  <material name="cassette"><color rgba="0.91 0.70 0.29 1"/></material>
+  <material name="hose"><color rgba="0.79 0.78 0.61 1"/></material>
+  <material name="station"><color rgba="0.36 0.52 0.33 1"/></material>
+  <material name="shelf"><color rgba="0.48 0.65 0.61 0.48"/></material>
+  <material name="tray"><color rgba="0.22 0.61 0.29 0.8"/></material>
+
+  <xacro:macro name="model_box" params="id xyz size material rpy:='0 0 0' collide:=true">
+    <visual name="${id}">
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${material}"/>
+    </visual>
+    <xacro:if value="${collide}">
+      <collision name="${id}">
+        <origin xyz="${xyz}" rpy="${rpy}"/>
+        <geometry><box size="${size}"/></geometry>
+      </collision>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="model_cylinder" params="id xyz radius length material rpy:='0 0 0' collide:=true">
+    <visual name="${id}">
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+      <material name="${material}"/>
+    </visual>
+    <xacro:if value="${collide}">
+      <collision name="${id}">
+        <origin xyz="${xyz}" rpy="${rpy}"/>
+        <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+      </collision>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="tube_segment" params="id a b radius material collide:=true">
+    <xacro:property name="dx" value="${b[0]-a[0]}"/>
+    <xacro:property name="dy" value="${b[1]-a[1]}"/>
+    <xacro:property name="dz" value="${b[2]-a[2]}"/>
+    <xacro:property name="length" value="${sqrt(dx*dx+dy*dy+dz*dz)}"/>
+    <xacro:model_cylinder id="${id}" xyz="${(a[0]+b[0])/2} ${(a[1]+b[1])/2} ${(a[2]+b[2])/2}"
+      radius="${radius}" length="${length}" rpy="0 ${atan2(sqrt(dx*dx+dy*dy),dz)} ${atan2(dy,dx)}"
+      material="${material}" collide="${collide}"/>
+  </xacro:macro>
+
+  <xacro:macro name="fixed_mount" params="parent child xyz rpy:='0 0 0'">
+    <joint name="${child}_mount" type="fixed">
+      <parent link="${parent}"/><child link="${child}"/><origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="prismatic_slide" params="id parent child xyz axis lower upper speed effort mimic:=''">
+    <joint name="${id}" type="prismatic">
+      <parent link="${parent}"/><child link="${child}"/><origin xyz="${xyz}"/>
+      <axis xyz="${axis}"/><limit lower="${lower}" upper="${upper}" velocity="${speed}" effort="${effort}"/>
+      <xacro:if value="${mimic != ''}"><mimic joint="${mimic}" multiplier="1" offset="0"/></xacro:if>
+    </joint>
+  </xacro:macro>
+
+  <!-- 原点在开口底面。角度以折弯板中心线近似，尺寸按内轮廓估算。 -->
+  <xacro:macro name="hopper_end" params="side tx ty bx wedge straight wall material">
+    <xacro:property name="run" value="${(tx-bx)/2}"/>
+    <xacro:model_box id="end_${side}" xyz="${side*(tx+wall)/2} 0 ${wedge+straight/2}"
+      size="${wall} ${ty+2*wall} ${straight}" material="${material}"/>
+    <xacro:model_box id="taper_end_${side}" xyz="${side*((tx+bx)/4+wall/2)} 0 ${wedge/2}"
+      size="${wall} ${ty+2*wall} ${sqrt(wedge*wedge+run*run)}" rpy="0 ${side*atan2(run,wedge)} 0" material="${material}"/>
+  </xacro:macro>
+
+  <xacro:macro name="hopper_side" params="side tx ty by wedge straight wall material">
+    <xacro:property name="run" value="${(ty-by)/2}"/>
+    <xacro:model_box id="side_${side}" xyz="0 ${side*(ty+wall)/2} ${wedge+straight/2}"
+      size="${tx} ${wall} ${straight}" material="${material}"/>
+    <xacro:model_box id="taper_side_${side}" xyz="0 ${side*((ty+by)/4+wall/2)} ${wedge/2}"
+      size="${tx} ${wall} ${sqrt(wedge*wedge+run*run)}" rpy="${-side*atan2(run,wedge)} 0 0" material="${material}"/>
+  </xacro:macro>
+
+  <xacro:macro name="hopper_walls" params="tx ty bx by wedge straight wall material">
+    <xacro:hopper_end side="${1}" tx="${tx}" ty="${ty}" bx="${bx}" wedge="${wedge}" straight="${straight}" wall="${wall}" material="${material}"/>
+    <xacro:hopper_end side="${-1}" tx="${tx}" ty="${ty}" bx="${bx}" wedge="${wedge}" straight="${straight}" wall="${wall}" material="${material}"/>
+    <xacro:hopper_side side="${1}" tx="${tx}" ty="${ty}" by="${by}" wedge="${wedge}" straight="${straight}" wall="${wall}" material="${material}"/>
+    <xacro:hopper_side side="${-1}" tx="${tx}" ty="${ty}" by="${by}" wedge="${wedge}" straight="${straight}" wall="${wall}" material="${material}"/>
+  </xacro:macro>
+</robot>

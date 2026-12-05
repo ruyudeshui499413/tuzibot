@@ -1,0 +1,10 @@
+{
+  "pages": ["pages/index/index"],
+  "window": {
+    "navigationBarTitleText": "兔车调试",
+    "navigationBarBackgroundColor": "#182722",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f1f4ef"
+  },
+  "style": "v2"
+}

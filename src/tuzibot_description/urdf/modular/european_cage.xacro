@@ -1,0 +1,155 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="cage_feeders.xacro"/>
+
+  <!-- 康发 24 位验证工装。原点在双面笼组地面中心，X 沿过道。 -->
+  <xacro:property name="euro_bays" value="6"/>
+  <xacro:property name="euro_pitch" value="0.400"/>
+  <xacro:property name="euro_end_margin" value="0.015"/>
+  <xacro:property name="euro_half_width" value="1.050"/>
+  <xacro:property name="euro_top" value="1.550"/>
+  <xacro:property name="euro_lower_floor" value="0.400"/>
+  <xacro:property name="euro_lower_top" value="${euro_lower_floor+0.350}"/>
+  <xacro:property name="euro_lower_inner" value="${euro_half_width-0.920}"/>
+  <!-- 横剖草图中的下沉、过渡和收口尺寸。Y 均从笼组中心量起。 -->
+  <xacro:property name="euro_nest_inner" value="${euro_half_width-0.250}"/>
+  <xacro:property name="euro_nest_bottom" value="${euro_lower_floor-0.120}"/>
+  <xacro:property name="euro_lower_step_z" value="${euro_lower_top-0.120}"/>
+  <xacro:property name="euro_lower_ramp_end" value="${euro_nest_inner-0.100}"/>
+  <xacro:property name="euro_lower_notch" value="${euro_lower_inner+0.100}"/>
+  <xacro:property name="euro_upper_floor" value="${euro_top-0.380}"/>
+  <xacro:property name="euro_upper_outer" value="0.500"/>
+  <xacro:property name="euro_tube_y" value="${euro_half_width-0.600}"/>
+  <xacro:property name="euro_lower_rim" value="${euro_lower_floor+tube_feeder_height}"/>
+  <xacro:property name="euro_square_y" value="${euro_upper_outer+0.050}"/>
+  <xacro:property name="euro_half_target_x" value="0.040"/>
+  <!-- 接粪板标高为板中心线，板厚 10 mm。 -->
+  <xacro:property name="euro_board_outer" value="0.560"/>
+  <xacro:property name="euro_board_inner_z" value="0.650"/>
+  <xacro:property name="euro_board_outer_z" value="1.140"/>
+
+  <xacro:macro name="european_end_support" params="id x side">
+    <xacro:feeder_box id="${id}_outer_leg" xyz="${x} ${side*(euro_half_width-0.018)} ${euro_lower_floor/2}"
+      size="0.030 0.036 ${euro_lower_floor}" color="cage_steel"/>
+    <xacro:feeder_box id="${id}_inner_leg" xyz="${x} ${side*(euro_upper_outer-0.010)} ${(euro_lower_floor+euro_upper_floor)/2}"
+      size="0.030 0.040 ${euro_upper_floor-euro_lower_floor}" color="cage_steel"/>
+    <xacro:feeder_box id="${id}_lower_cross" xyz="${x} ${side*(euro_nest_inner+euro_lower_inner)/2} ${euro_lower_floor-0.020}"
+      size="0.030 ${euro_nest_inner-euro_lower_inner} 0.040" color="cage_steel"/>
+  </xacro:macro>
+
+  <xacro:macro name="european_frame" params="id center_x bays">
+    <xacro:property name="span" value="${bays*euro_pitch}"/>
+    <xacro:property name="left_x" value="${center_x-span/2}"/>
+    <xacro:property name="right_x" value="${center_x+span/2}"/>
+    <xacro:european_end_support id="${id}_front_pos" x="${left_x}" side="${1}"/>
+    <xacro:european_end_support id="${id}_front_neg" x="${left_x}" side="${-1}"/>
+    <xacro:european_end_support id="${id}_rear_pos" x="${right_x}" side="${1}"/>
+    <xacro:european_end_support id="${id}_rear_neg" x="${right_x}" side="${-1}"/>
+    <xacro:feeder_box id="${id}_front_portal" xyz="${left_x} 0 1.385"
+      size="0.030 ${2*euro_upper_outer} 0.030" color="cage_steel"/>
+    <xacro:feeder_box id="${id}_rear_portal" xyz="${right_x} 0 1.385"
+      size="0.030 ${2*euro_upper_outer} 0.030" color="cage_steel"/>
+  </xacro:macro>
+
+  <xacro:macro name="european_face_wires" params="id x y bottom top roll clearance:=0 index:=0">
+    <xacro:property name="wire_x" value="${x+(index-2.5)*0.060}"/>
+    <xacro:property name="wire_bottom" value="${bottom+clearance if index == 2 or index == 3 else bottom}"/>
+    <xacro:feeder_box id="${id}_${index}" xyz="${wire_x} ${y} ${(wire_bottom+top)/2}"
+      size="0.005 0.005 ${(top-wire_bottom)/cos(roll)}" rpy="${roll} 0 0" color="feeder_steel"/>
+    <xacro:if value="${index &lt; 5}">
+      <xacro:european_face_wires id="${id}" x="${x}" y="${y}" bottom="${bottom}"
+        top="${top}" roll="${roll}" clearance="${clearance}" index="${index+1}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="european_profile_bar" params="id x side y0 z0 y1 z1">
+    <xacro:property name="dy" value="${side*(y1-y0)}"/>
+    <xacro:property name="dz" value="${z1-z0}"/>
+    <xacro:feeder_box id="${id}" xyz="${x} ${side*(y0+y1)/2} ${(z0+z1)/2}"
+      size="0.006 ${hypot(dy,dz)} 0.006" rpy="${atan2(dz,dy)} 0 0" color="feeder_steel"/>
+  </xacro:macro>
+
+  <xacro:macro name="european_lower_profile" params="id x side">
+    <xacro:european_profile_bar id="${id}_outer_flat" x="${x}" side="${side}"
+      y0="${euro_half_width-0.003}" z0="${euro_lower_step_z}" y1="${euro_nest_inner}" z1="${euro_lower_step_z}"/>
+    <xacro:european_profile_bar id="${id}_ramp" x="${x}" side="${side}"
+      y0="${euro_nest_inner}" z0="${euro_lower_step_z}" y1="${euro_lower_ramp_end}" z1="${euro_lower_top}"/>
+    <xacro:european_profile_bar id="${id}_roof" x="${x}" side="${side}"
+      y0="${euro_lower_ramp_end}" z0="${euro_lower_top}" y1="${euro_lower_notch}" z1="${euro_lower_top}"/>
+    <xacro:european_profile_bar id="${id}_notch_riser" x="${x}" side="${side}"
+      y0="${euro_lower_notch}" z0="${euro_lower_top}" y1="${euro_lower_notch}" z1="${euro_lower_step_z}"/>
+    <xacro:european_profile_bar id="${id}_notch_flat" x="${x}" side="${side}"
+      y0="${euro_lower_notch}" z0="${euro_lower_step_z}" y1="${euro_lower_inner}" z1="${euro_lower_step_z}"/>
+    <xacro:european_profile_bar id="${id}_inner_wall" x="${x}" side="${side}"
+      y0="${euro_lower_inner}" z0="${euro_lower_step_z}" y1="${euro_lower_inner}" z1="${euro_lower_floor}"/>
+  </xacro:macro>
+
+  <xacro:macro name="european_bay_face" params="id x side lower upper variant shared tube_x">
+    <xacro:property name="lower_front_y" value="${side*(euro_half_width-0.003)}"/>
+    <xacro:property name="nest_depth" value="${euro_lower_floor-euro_nest_bottom}"/>
+    <xacro:property name="nest_wall_z" value="${(euro_nest_bottom+euro_lower_floor)/2}"/>
+    <xacro:property name="bay_width" value="${euro_pitch-0.003}"/>
+    <xacro:property name="board_run" value="${euro_board_outer-euro_lower_inner}"/>
+    <xacro:property name="board_rise" value="${euro_board_outer_z-euro_board_inner_z}"/>
+    <xacro:property name="upper_front_y" value="${side*(euro_upper_outer-0.003)}"/>
+    <xacro:property name="upper_box_depth" value="${0.115 if variant == 'white' else 0.100}"/>
+
+    <xacro:feeder_box id="${id}_l1_floor" xyz="${x} ${side*(euro_nest_inner+euro_lower_inner)/2} ${euro_lower_floor-0.008}"
+      size="${bay_width} ${euro_nest_inner-euro_lower_inner} 0.016" color="euro_floor"/>
+    <xacro:feeder_box id="${id}_nest_floor" xyz="${x} ${side*(euro_half_width+euro_nest_inner)/2} ${euro_nest_bottom-0.004}"
+      size="${bay_width} ${euro_half_width-euro_nest_inner} 0.008" color="feeder_white"/>
+    <xacro:feeder_box id="${id}_nest_outer_wall" xyz="${x} ${lower_front_y} ${nest_wall_z}"
+      size="${bay_width} 0.006 ${nest_depth}" color="feeder_white"/>
+    <xacro:feeder_box id="${id}_nest_inner_wall" xyz="${x} ${side*(euro_nest_inner+0.003)} ${nest_wall_z}"
+      size="${bay_width} 0.006 ${nest_depth}" color="feeder_white"/>
+    <xacro:feeder_box id="${id}_nest_end_a" xyz="${x-(bay_width-0.006)/2} ${side*(euro_half_width+euro_nest_inner)/2} ${nest_wall_z}"
+      size="0.006 ${euro_half_width-euro_nest_inner} ${nest_depth}" color="feeder_white"/>
+    <xacro:feeder_box id="${id}_nest_end_b" xyz="${x+(bay_width-0.006)/2} ${side*(euro_half_width+euro_nest_inner)/2} ${nest_wall_z}"
+      size="0.006 ${euro_half_width-euro_nest_inner} ${nest_depth}" color="feeder_white"/>
+
+    <xacro:european_face_wires id="${id}_l1_wire" x="${x}" y="${lower_front_y}"
+      bottom="${euro_lower_floor}" top="${euro_lower_step_z}" roll="${0}"/>
+    <xacro:feeder_box id="${id}_l1_front_rail" xyz="${x} ${lower_front_y} ${euro_lower_step_z}"
+      size="${euro_pitch-0.003} 0.006 0.006" color="feeder_steel"/>
+    <!-- 两道横向轮廓留出 220 mm 的跨笼间距，供圆筒漏斗穿过。 -->
+    <xacro:european_lower_profile id="${id}_l1_profile_a" x="${x-0.090}" side="${side}"/>
+    <xacro:european_lower_profile id="${id}_l1_profile_b" x="${x+0.090}" side="${side}"/>
+    <xacro:feeder_box id="${id}_l1_ramp_top_rail" xyz="${x} ${side*euro_lower_ramp_end} ${euro_lower_top}"
+      size="${bay_width} 0.006 0.006" color="feeder_steel"/>
+    <xacro:feeder_box id="${id}_l1_notch_top_rail" xyz="${x} ${side*euro_lower_notch} ${euro_lower_top}"
+      size="${bay_width} 0.006 0.006" color="feeder_steel"/>
+    <xacro:feeder_box id="${id}_l1_notch_inner_rail" xyz="${x} ${side*euro_lower_inner} ${euro_lower_step_z}"
+      size="${bay_width} 0.006 0.006" color="feeder_steel"/>
+    <xacro:feeder_box id="${id}_shield" xyz="${x} ${side*(euro_board_outer+euro_lower_inner)/2} ${(euro_board_outer_z+euro_board_inner_z)/2}"
+      size="${euro_pitch-0.002} ${hypot(board_run,board_rise)} 0.010"
+      rpy="${side*atan2(board_rise,board_run)} 0 0" color="euro_board"/>
+
+    <xacro:feeder_box id="${id}_l2_floor" xyz="${x} ${side*euro_upper_outer/2} ${euro_upper_floor-0.008}"
+      size="${bay_width} ${euro_upper_outer} 0.016" color="euro_floor"/>
+    <xacro:feeder_box id="${id}_l2_roof" xyz="${x} ${upper_front_y} ${euro_top-0.004}"
+      size="${euro_pitch-0.003} 0.006 0.008" color="cage_steel"/>
+    <xacro:feeder_box id="${id}_l2_back" xyz="${x} ${side*0.003} ${euro_top-0.003}"
+      size="${euro_pitch-0.003} 0.006 0.006" color="feeder_steel"/>
+    <xacro:european_face_wires id="${id}_l2_wire" x="${x}" y="${upper_front_y}"
+      bottom="${euro_upper_floor}" top="${euro_top}" roll="${0}" clearance="${0.10}"/>
+    <xacro:feeder_box id="${id}_l2_mid_rail" xyz="${x} ${upper_front_y} ${euro_upper_floor+0.21}"
+      size="${euro_pitch-0.003} 0.006 0.006" color="feeder_steel"/>
+    <xacro:feeder_box id="${id}_l2_partition_trace" xyz="${x-euro_pitch/2+0.003} ${side*euro_upper_outer/2} ${euro_top-0.005}"
+      size="0.006 ${euro_upper_outer} 0.010" color="feeder_steel"/>
+    <xacro:square_hopper_feeder id="${id}_l2_square" x="${x}" edge_y="${side*(euro_square_y+upper_box_depth/2)}"
+      side="${-side}" rim="${upper}" variant="${variant}"/>
+
+    <xacro:if value="${shared}">
+      <xacro:shared_tube_feeder id="${id}_l1_shared" x="${tube_x}" y="${side*euro_tube_y}" rim="${lower}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="european_bay" params="bay first_x bays lower upper variant">
+    <xacro:property name="x" value="${first_x+bay*euro_pitch}"/>
+    <xacro:property name="tube_x" value="${x+(euro_pitch/2 if bay+1 &lt; bays else 0)}"/>
+    <xacro:european_bay_face id="bay_${bay}_pos" x="${x}" side="${1}" lower="${lower}" upper="${upper}"
+      variant="${variant}" shared="${bay % 2 == 0}" tube_x="${tube_x}"/>
+    <xacro:european_bay_face id="bay_${bay}_neg" x="${x}" side="${-1}" lower="${lower}" upper="${upper}"
+      variant="${variant}" shared="${bay % 2 == 0}" tube_x="${tube_x}"/>
+  </xacro:macro>
+</robot>

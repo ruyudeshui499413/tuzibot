@@ -1,0 +1,501 @@
+<?xml version="1.0"?>
+<robot name="tuzibot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- 结构讨论用初值。尺寸以米、角度以弧度计。 -->
+  <xacro:arg name="chassis_length" default="0.70"/>
+  <xacro:arg name="chassis_width" default="0.46"/>
+  <xacro:arg name="lower_head_z" default="1.188"/>
+  <xacro:arg name="upper_head_z" default="1.760"/>
+  <xacro:arg name="bucket_travel" default="1.84"/>
+  <xacro:arg name="extension_per_stage" default="0.21"/>
+  <xacro:arg name="preview_static" default="false"/>
+  <xacro:arg name="preview_lower_yaw" default="0.0"/>
+  <xacro:arg name="preview_lower_extension" default="0.0"/>
+  <xacro:arg name="preview_upper_yaw" default="0.0"/>
+  <xacro:arg name="preview_upper_extension" default="0.0"/>
+
+  <xacro:property name="chassis_length" value="$(arg chassis_length)"/>
+  <xacro:property name="chassis_width" value="$(arg chassis_width)"/>
+  <xacro:property name="lower_head_z" value="$(arg lower_head_z)"/>
+  <xacro:property name="upper_head_z" value="$(arg upper_head_z)"/>
+  <xacro:property name="bucket_travel" value="$(arg bucket_travel)"/>
+  <xacro:property name="extension_per_stage" value="$(arg extension_per_stage)"/>
+  <xacro:property name="static_preview" value="${'$(arg preview_static)'.lower() in ('true', '1')}"/>
+
+  <xacro:property name="chassis_z" value="0.15"/>
+  <xacro:property name="wheel_radius" value="0.10"/>
+  <xacro:property name="wheel_width" value="0.044"/>
+  <xacro:property name="wheel_offset" value="${chassis_width / 2 + 0.004}"/>
+  <xacro:property name="belt_x" value="-0.059"/>
+  <xacro:property name="bucket_home_z" value="0.383"/>
+  <xacro:property name="belt_top_z" value="${bucket_home_z + bucket_travel}"/>
+  <xacro:property name="head_x" value="0.10"/>
+  <xacro:property name="chute_pitch" value="0.22"/>
+
+  <xacro:property name="palette" value="${dict(
+    frame='0.14 0.20 0.26 1',
+    enclosure='0.32 0.48 0.58 1',
+    steel='0.71 0.77 0.80 1',
+    rubber='0.09 0.11 0.13 1',
+    hopper='0.22 0.52 0.44 1',
+    buffer='0.20 0.54 0.63 1',
+    duty='0.91 0.53 0.22 1',
+    dark_duty='0.72 0.36 0.15 1',
+    stop='0.73 0.13 0.11 1',
+    glass='0.18 0.44 0.54 1'
+  )}"/>
+
+  <xacro:macro name="paint" params="color">
+    <material name="${color}"><color rgba="${palette[color]}"/></material>
+  </xacro:macro>
+
+  <xacro:macro name="box_visual" params="name color x y z size rpy:='0 0 0' collision:=false">
+    <visual name="${name}">
+      <origin xyz="${x} ${y} ${z}" rpy="${rpy}"/>
+      <geometry><box size="${size}"/></geometry>
+      <xacro:paint color="${color}"/>
+    </visual>
+    <xacro:if value="${collision}">
+      <collision name="${name}">
+        <origin xyz="${x} ${y} ${z}" rpy="${rpy}"/>
+        <geometry><box size="${size}"/></geometry>
+      </collision>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="round_visual" params="name color x y z radius length rpy:='0 0 0'">
+    <visual name="${name}">
+      <origin xyz="${x} ${y} ${z}" rpy="${rpy}"/>
+      <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+      <xacro:paint color="${color}"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="box_dynamics" params="x y z length width height mass collision:=true">
+    <xacro:if value="${collision}">
+      <collision>
+        <origin xyz="${x} ${y} ${z}"/>
+        <geometry><box size="${length} ${width} ${height}"/></geometry>
+      </collision>
+    </xacro:if>
+    <inertial>
+      <origin xyz="${x} ${y} ${z}"/>
+      <mass value="${mass}"/>
+      <inertia ixx="${mass * (width**2 + height**2) / 12.0}"
+               iyy="${mass * (length**2 + height**2) / 12.0}"
+               izz="${mass * (length**2 + width**2) / 12.0}"
+               ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="fixed" params="child parent xyz rpy:='0 0 0'">
+    <joint name="${child}_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${child}"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+  </xacro:macro>
+
+  <link name="base_footprint"/>
+  <link name="base_link">
+    <xacro:box_visual name="chassis" color="frame" x="0" y="0" z="0"
+                      size="${chassis_length} ${chassis_width} 0.13"/>
+    <xacro:box_visual name="deck" color="enclosure" x="0" y="0" z="0.073"
+                      size="${chassis_length - 0.025} ${chassis_width} 0.016"/>
+    <xacro:box_visual name="front_bumper" color="rubber"
+                      x="${chassis_length / 2}" y="0" z="0.005"
+                      size="0.026 ${chassis_width} 0.064"/>
+    <xacro:box_visual name="rear_bumper" color="rubber"
+                      x="${-chassis_length / 2}" y="0" z="0.005"
+                      size="0.026 ${chassis_width} 0.064"/>
+    <xacro:box_dynamics x="0" y="0" z="0.012" length="${chassis_length + 0.026}"
+                        width="${chassis_width}" height="0.154" mass="16.0"/>
+  </link>
+  <xacro:fixed child="base_link" parent="base_footprint" xyz="0 0 ${chassis_z}"/>
+
+  <xacro:macro name="drive_wheel" params="side sign">
+    <link name="${side}_wheel_link">
+      <xacro:round_visual name="tire" color="rubber" x="0" y="0" z="0"
+                          radius="${wheel_radius}" length="${wheel_width}"
+                          rpy="${pi / 2} 0 0"/>
+      <xacro:round_visual name="hub" color="steel" x="0"
+                          y="${sign * wheel_width / 2}" z="0"
+                          radius="0.047" length="0.007" rpy="${pi / 2} 0 0"/>
+      <collision>
+        <origin rpy="${pi / 2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="1.7"/>
+        <inertia ixx="${1.7 * (3 * wheel_radius**2 + wheel_width**2) / 12}"
+                 iyy="${1.7 * wheel_radius**2 / 2}"
+                 izz="${1.7 * (3 * wheel_radius**2 + wheel_width**2) / 12}"
+                 ixy="0" ixz="0" iyz="0"/>
+      </inertial>
+    </link>
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="0 ${sign * wheel_offset} ${wheel_radius - chassis_z}"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.05"/>
+    </joint>
+  </xacro:macro>
+  <xacro:drive_wheel side="left" sign="1"/>
+  <xacro:drive_wheel side="right" sign="-1"/>
+
+  <xacro:macro name="caster" params="end sign">
+    <link name="${end}_caster_link">
+      <visual>
+        <geometry><sphere radius="0.037"/></geometry>
+        <xacro:paint color="rubber"/>
+      </visual>
+      <collision><geometry><sphere radius="0.037"/></geometry></collision>
+      <inertial>
+        <mass value="0.42"/>
+        <inertia ixx="0.00023" iyy="0.00023" izz="0.00023" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
+      <xacro:round_visual name="mount" color="steel" x="0" y="0" z="0.033"
+                          radius="0.021" length="0.030"/>
+    </link>
+    <xacro:fixed child="${end}_caster_link" parent="base_link"
+                 xyz="${sign * (chassis_length / 2 - 0.082)} 0 ${0.037 - chassis_z}"/>
+  </xacro:macro>
+  <xacro:caster end="front" sign="1"/>
+  <xacro:caster end="rear" sign="-1"/>
+
+  <link name="battery_link">
+    <xacro:box_visual name="battery_case" color="enclosure"
+                      x="0" y="0" z="0" size="0.236 0.316 0.092"/>
+    <xacro:box_visual name="strap_left" color="frame"
+                      x="0" y="0.092" z="0.048" size="0.228 0.026 0.006"/>
+    <xacro:box_visual name="strap_right" color="frame"
+                      x="0" y="-0.092" z="0.048" size="0.228 0.026 0.006"/>
+    <xacro:box_dynamics x="0" y="0" z="0" length="0.236" width="0.316"
+                        height="0.092" mass="8.0"/>
+  </link>
+  <xacro:fixed child="battery_link" parent="base_link" xyz="0.155 0 0"/>
+
+  <link name="main_hopper_link">
+    <xacro:box_visual name="main_reservoir" color="hopper" x="0" y="0" z="0.45"
+                      size="0.223 0.378 0.330"/>
+    <xacro:box_visual name="funnel" color="hopper" x="0.020" y="0" z="0.274"
+                      size="0.16 0.28 0.070"/>
+    <xacro:box_visual name="lid" color="frame" x="0" y="0" z="0.629"
+                      size="0.227 0.382 0.020"/>
+    <xacro:round_visual name="refill_collar" color="steel" x="-0.040" y="0" z="0.658"
+                        radius="0.061" length="0.039"/>
+    <xacro:round_visual name="refill_lid" color="hopper" x="-0.040" y="0" z="0.681"
+                        radius="0.056" length="0.010"/>
+    <xacro:box_visual name="left_mount" color="frame" x="0" y="0.130" z="0.081"
+                      size="0.177 0.042 0.161"/>
+    <xacro:box_visual name="right_mount" color="frame" x="0" y="-0.130" z="0.081"
+                      size="0.177 0.042 0.161"/>
+    <xacro:box_dynamics x="0" y="0" z="0.442" length="0.226" width="0.382"
+                        height="0.373" mass="5.5"/>
+  </link>
+  <xacro:fixed child="main_hopper_link" parent="base_link" xyz="${-(chassis_length / 2 - 0.119)} 0 0"/>
+
+  <xacro:macro name="tube" params="name color a b radius">
+    <xacro:property name="delta" value="${[b[k]-a[k] for k in python.range(3)]}"/>
+    <xacro:property name="mid" value="${[(b[k]+a[k])/2 for k in python.range(3)]}"/>
+    <xacro:property name="tube_rpy"
+                    value="${'0 %s %s' % (atan2(sqrt(delta[0]**2 + delta[1]**2), delta[2]), atan2(delta[1],delta[0]))}"/>
+    <xacro:property name="tube_length" value="${sqrt(delta[0]**2 + delta[1]**2 + delta[2]**2)}"/>
+    <xacro:round_visual name="${name}" color="${color}" x="${mid[0]}" y="${mid[1]}" z="${mid[2]}"
+                        radius="${radius}" length="${tube_length}" rpy="${tube_rpy}"/>
+    <collision name="${name}">
+      <origin xyz="${mid[0]} ${mid[1]} ${mid[2]}" rpy="${tube_rpy}"/>
+      <geometry><cylinder radius="${radius}" length="${tube_length}"/></geometry>
+    </collision>
+  </xacro:macro>
+
+  <!-- 传送带驱动一个料斗，在下端接料，到上端翻转。卸料和返程是后续动作接口。 -->
+  <link name="bucket_elevator_link">
+    <xacro:property name="middle" value="${(bucket_home_z + belt_top_z) / 2 - chassis_z}"/>
+    <xacro:box_visual name="return_upright" color="frame" x="0.022" y="-0.081" z="${middle}"
+                      size="0.049 0.049 ${bucket_travel + 0.135}" collision="true"/>
+    <xacro:box_visual name="front_upright" color="steel" x="-0.061" y="0.008" z="${middle}"
+                      size="0.026 0.036 ${bucket_travel + 0.096}" collision="true"/>
+    <xacro:box_visual name="belt_up" color="rubber" x="-0.027" y="0.050" z="${middle}"
+                      size="0.060 0.007 ${bucket_travel}"/>
+    <xacro:box_visual name="belt_return" color="rubber" x="-0.027" y="-0.050" z="${middle}"
+                      size="0.060 0.007 ${bucket_travel}"/>
+    <xacro:round_visual name="top_pulley" color="dark_duty" x="-0.027" y="0" z="${belt_top_z - chassis_z}"
+                        radius="0.050" length="0.068" rpy="0 ${pi / 2} 0"/>
+    <xacro:round_visual name="bottom_pulley" color="dark_duty" x="-0.027" y="0" z="${bucket_home_z - chassis_z}"
+                        radius="0.050" length="0.068" rpy="0 ${pi / 2} 0"/>
+    <xacro:box_visual name="drive_motor" color="enclosure" x="-0.102" y="0" z="${bucket_home_z - chassis_z - 0.033}"
+                      size="0.085 0.090 0.082" collision="true"/>
+    <xacro:box_visual name="belt_guard" color="enclosure" x="-0.077" y="-0.006" z="${middle + 0.1325}"
+                      size="0.012 0.131 ${bucket_travel - 0.185}" collision="true"/>
+    <xacro:box_dynamics x="-0.024" y="0" z="${middle}" length="0.152" width="0.23"
+                        height="${bucket_travel + 0.135}" mass="5.6" collision="false"/>
+  </link>
+  <xacro:fixed child="bucket_elevator_link" parent="base_link" xyz="${belt_x} 0 0"/>
+
+  <link name="hopper_bucket_inlet_link">
+    <xacro:tube name="lower_hopper_loading_tube" color="steel"
+                a="${[-0.180, 0.075, 0.418]}" b="${[-0.113, 0.075, 0.375]}" radius="0.021"/>
+    <xacro:box_dynamics x="-0.145" y="0.075" z="0.397" length="0.081" width="0.048"
+                        height="0.065" mass="0.18" collision="false"/>
+  </link>
+  <xacro:fixed child="hopper_bucket_inlet_link" parent="base_link" xyz="0 0 0"/>
+
+  <!-- 单斗在底部停靠才伸出装斗短嘴，收回后得到直通的升降净空。 -->
+  <link name="bucket_loading_spout_link">
+    <xacro:box_visual name="loading_floor" color="dark_duty" x="0.0295" y="0" z="0"
+                      size="0.059 0.045 0.005" collision="true"/>
+    <xacro:box_visual name="loading_left_edge" color="dark_duty" x="0.0295" y="0.021" z="0.008"
+                      size="0.059 0.003 0.015" collision="true"/>
+    <xacro:box_visual name="loading_right_edge" color="dark_duty" x="0.0295" y="-0.021" z="0.008"
+                      size="0.059 0.003 0.015" collision="true"/>
+    <xacro:box_dynamics x="0.0295" y="0" z="0.002" length="0.059" width="0.045"
+                        height="0.015" mass="0.12" collision="false"/>
+  </link>
+  <joint name="bucket_loading_spout_joint" type="prismatic">
+    <parent link="hopper_bucket_inlet_link"/>
+    <child link="bucket_loading_spout_link"/>
+    <origin xyz="-0.165 0.075 0.372" rpy="0 0.46 0"/>
+    <axis xyz="${cos(0.46)} 0 ${sin(0.46)}"/>
+    <limit lower="0" upper="0.058" effort="18" velocity="0.12"/>
+  </joint>
+
+  <link name="bucket_carrier_link">
+    <xacro:box_visual name="belt_bracket" color="frame" x="-0.010" y="-0.019" z="0"
+                      size="0.066 0.064 0.025"/>
+    <xacro:round_visual name="hinge" color="steel" x="0" y="0.009" z="0"
+                        radius="0.013" length="0.095" rpy="${pi / 2} 0 0"/>
+    <xacro:box_dynamics x="-0.01" y="-0.019" z="0" length="0.066" width="0.064"
+                        height="0.025" mass="0.19"/>
+  </link>
+  <joint name="bucket_travel_joint" type="prismatic">
+    <parent link="bucket_elevator_link"/>
+    <child link="bucket_carrier_link"/>
+    <origin xyz="0.013 0.075 ${bucket_home_z - chassis_z}"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="0" upper="${bucket_travel}" effort="100" velocity="0.85"/>
+  </joint>
+
+  <link name="bucket_link">
+    <xacro:box_visual name="bottom" color="duty" x="0" y="0" z="-0.016"
+                      size="0.083 0.103 0.006" collision="true"/>
+    <xacro:box_visual name="front" color="duty" x="0.040" y="0" z="0.040"
+                      size="0.005 0.103 0.117" collision="true"/>
+    <xacro:box_visual name="back" color="dark_duty" x="-0.040" y="0" z="0.022"
+                      size="0.005 0.103 0.082" collision="true"/>
+    <xacro:box_visual name="left" color="duty" x="0" y="0.049" z="0.030"
+                      size="0.075 0.005 0.098" collision="true"/>
+    <xacro:box_visual name="right" color="duty" x="0" y="-0.049" z="0.030"
+                      size="0.075 0.005 0.098" collision="true"/>
+    <xacro:box_dynamics x="0" y="0" z="0.031" length="0.085" width="0.105"
+                        height="0.117" mass="0.28" collision="false"/>
+  </link>
+  <joint name="bucket_tip_joint" type="revolute">
+    <parent link="bucket_carrier_link"/>
+    <child link="bucket_link"/>
+    <origin xyz="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="0" upper="1.72" effort="8" velocity="2.0"/>
+  </joint>
+
+  <link name="top_buffer_link">
+    <xacro:box_visual name="front_wall" color="buffer" x="0.099" y="0" z="0"
+                      size="0.009 0.258 0.084" collision="true"/>
+    <xacro:box_visual name="rear_wall" color="buffer" x="-0.099" y="0" z="0"
+                      size="0.009 0.258 0.084" collision="true"/>
+    <xacro:box_visual name="left_wall" color="buffer" x="0" y="0.124" z="0"
+                      size="0.192 0.010 0.084" collision="true"/>
+    <xacro:box_visual name="right_wall" color="buffer" x="0" y="-0.124" z="0"
+                      size="0.192 0.010 0.084" collision="true"/>
+    <xacro:box_visual name="inlet_flare" color="steel" x="-0.090" y="0.064" z="0.035"
+                      size="0.036 0.120 0.008" rpy="0 0.32 0" collision="true"/>
+    <!-- 两条纵向缺口分别向上层和下层的绞龙进料。 -->
+    <xacro:box_visual name="auger_inlet_center_pan" color="steel" x="0" y="-0.018" z="-0.044"
+                      size="0.205 0.136 0.016" collision="true"/>
+    <xacro:box_visual name="auger_inlet_left_pan" color="steel" x="0" y="0.107" z="-0.044"
+                      size="0.205 0.037 0.016" collision="true"/>
+    <xacro:box_visual name="upper_inlet_back_panel" color="steel" x="-0.078" y="0.069" z="-0.044"
+                      size="0.049 0.040 0.016" collision="true"/>
+    <xacro:box_visual name="upper_inlet_front_panel" color="steel" x="0.082" y="0.069" z="-0.044"
+                      size="0.041 0.040 0.016" collision="true"/>
+    <xacro:box_visual name="lower_inlet_front_panel" color="steel" x="0.095" y="-0.106" z="-0.044"
+                      size="0.015 0.040 0.016" collision="true"/>
+    <xacro:box_visual name="high_level_pad" color="dark_duty" x="0.107" y="0.081" z="0.042"
+                      size="0.017 0.034 0.034" collision="true"/>
+    <xacro:box_dynamics x="0" y="0" z="0" length="0.21" width="0.258"
+                        height="0.095" mass="1.4" collision="false"/>
+  </link>
+  <xacro:fixed child="top_buffer_link" parent="base_link" xyz="0.116 0 1.957"/>
+
+  <!-- 每层独立一套微绞龙，接一根封闭落料管。下层管从上层转盘背面绕过。 -->
+  <link name="top_micro_augers_link">
+    <xacro:tube name="upper_micro_auger" color="duty"
+                a="${[0.063, 0.069, 1.875]}" b="${[0.177, 0.069, 1.875]}" radius="0.024"/>
+    <xacro:tube name="lower_micro_auger" color="duty"
+                a="${[0.205, -0.104, 1.875]}" b="${[-0.033, -0.104, 1.875]}" radius="0.024"/>
+    <xacro:box_visual name="upper_auger_motor" color="frame" x="0.036" y="0.069" z="1.875"
+                      size="0.055 0.054 0.054" collision="true"/>
+    <xacro:box_visual name="lower_auger_motor" color="frame" x="0.230" y="-0.104" z="1.875"
+                      size="0.052 0.054 0.054" collision="true"/>
+    <xacro:box_dynamics x="0.093" y="0" z="1.875" length="0.285" width="0.231"
+                        height="0.055" mass="1.3" collision="false"/>
+  </link>
+  <xacro:fixed child="top_micro_augers_link" parent="base_link" xyz="0 0 0"/>
+
+  <link name="gravity_feed_tubes_link">
+    <xacro:property name="tube_start_z" value="1.874"/>
+    <xacro:property name="lower_knee_z" value="${lower_head_z + 0.302 - chassis_z}"/>
+    <xacro:tube name="upper_gravity_tube" color="steel"
+                a="${[0.177, 0.069, tube_start_z]}" b="${[head_x, 0, upper_head_z + 0.095 - chassis_z]}" radius="0.022"/>
+    <xacro:tube name="lower_vertical_tube" color="steel"
+                a="${[-0.037, -0.104, tube_start_z]}" b="${[-0.037, -0.104, lower_knee_z]}" radius="0.022"/>
+    <xacro:tube name="lower_gravity_tube" color="steel"
+                a="${[-0.037, -0.104, lower_knee_z]}" b="${[head_x, 0, lower_head_z + 0.095 - chassis_z]}" radius="0.022"/>
+    <xacro:box_dynamics x="0.05" y="0" z="1.692" length="0.22" width="0.233"
+                        height="0.59" mass="0.55" collision="false"/>
+  </link>
+  <xacro:fixed child="gravity_feed_tubes_link" parent="base_link" xyz="0 0 0"/>
+
+  <xacro:macro name="tray" params="length width floor_z color mass">
+    <xacro:property name="edge" value="0.004"/>
+    <xacro:box_visual name="floor" color="${color}" x="${length / 2}"
+                      y="0" z="${floor_z}" size="${length} ${width} 0.006" collision="true"/>
+    <xacro:box_visual name="left_raised_edge" color="${color}" x="${length / 2}"
+                      y="${(width - edge) / 2}" z="${floor_z + 0.012}"
+                      size="${length} ${edge} 0.023" collision="true"/>
+    <xacro:box_visual name="right_raised_edge" color="${color}" x="${length / 2}"
+                      y="${-(width - edge) / 2}" z="${floor_z + 0.012}"
+                      size="${length} ${edge} 0.023" collision="true"/>
+    <xacro:box_dynamics x="${length / 2}" y="0" z="${floor_z + 0.008}"
+                        length="${length}" width="${width}" height="0.029" mass="${mass}"
+                        collision="false"/>
+  </xacro:macro>
+
+  <xacro:macro name="chute_stage" params="tier stage parent length width floor_z color mass offset preview mimic:=false">
+    <link name="${tier}_chute_${stage}_link">
+      <xacro:tray length="${length}" width="${width}" floor_z="${floor_z}" color="${color}" mass="${mass}"/>
+    </link>
+    <joint name="${tier}_chute_${stage}_joint" type="prismatic">
+      <parent link="${tier}_chute_${parent}_link"/>
+      <child link="${tier}_chute_${stage}_link"/>
+      <origin xyz="${offset + preview} 0 0"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="0" upper="${extension_per_stage}" effort="65" velocity="0.11"/>
+      <xacro:if value="${mimic}">
+        <mimic joint="${tier}_chute_extension_joint" multiplier="1.0" offset="0"/>
+      </xacro:if>
+      <dynamics damping="0.5"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- 装配标高可以按试点食盒实测调节，作业期间每层支座保持固定。 -->
+  <xacro:macro name="tier_chute" params="tier height yaw extension">
+    <link name="${tier}_head_mount_link">
+      <xacro:box_visual name="rear_mount" color="frame" x="-0.136" y="-0.079" z="-0.011"
+                        size="0.073 0.069 0.071" collision="true"/>
+      <xacro:box_visual name="camera_crossbar" color="steel" x="0.038" y="0" z="0.087"
+                        size="0.031 0.220 0.019" collision="true"/>
+      <xacro:round_visual name="fixed_inlet" color="steel" x="0" y="0" z="0.068"
+                          radius="0.023" length="0.054"/>
+      <xacro:box_dynamics x="-0.043" y="0.007" z="0.011" length="0.189" width="0.222"
+                          height="0.112" mass="0.76" collision="false"/>
+    </link>
+    <xacro:fixed child="${tier}_head_mount_link" parent="base_link" xyz="${head_x} 0 ${height - chassis_z}"/>
+
+    <link name="${tier}_chute_turntable_link">
+      <xacro:round_visual name="selector" color="enclosure" x="0" y="0" z="-0.009"
+                          radius="0.060" length="0.032"/>
+      <xacro:box_dynamics x="0" y="0" z="-0.012" length="0.115" width="0.115"
+                          height="0.037" mass="0.65"/>
+    </link>
+    <joint name="${tier}_chute_yaw_joint" type="revolute">
+      <parent link="${tier}_head_mount_link"/>
+      <child link="${tier}_chute_turntable_link"/>
+      <origin xyz="0 0 0" rpy="0 0 ${yaw}"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-pi / 2}" upper="${pi / 2}" effort="15" velocity="0.8"/>
+      <dynamics damping="0.2"/>
+    </joint>
+
+    <link name="${tier}_chute_outer_link">
+      <xacro:tray length="0.253" width="0.050" floor_z="0.032" color="dark_duty" mass="0.52"/>
+    </link>
+    <xacro:fixed child="${tier}_chute_outer_link" parent="${tier}_chute_turntable_link"
+                 xyz="0 0 0" rpy="0 ${chute_pitch} 0"/>
+    <xacro:chute_stage tier="${tier}" stage="extension" parent="outer" length="0.251"
+                       width="0.062" floor_z="0.022" color="steel" mass="0.42"
+                       offset="0.002" preview="${extension}"/>
+    <xacro:chute_stage tier="${tier}" stage="tip_slide" parent="extension" length="0.246"
+                       width="0.074" floor_z="0.012" color="duty" mass="0.31"
+                       offset="0.004" preview="${extension}" mimic="true"/>
+    <xacro:chute_stage tier="${tier}" stage="nozzle_slide" parent="tip_slide" length="0.235"
+                       width="0.086" floor_z="0.002" color="steel" mass="0.23"
+                       offset="0.004" preview="${extension}" mimic="true"/>
+    <link name="${tier}_chute_outlet"/>
+    <xacro:fixed child="${tier}_chute_outlet" parent="${tier}_chute_nozzle_slide_link" xyz="0.235 0 0.008"/>
+  </xacro:macro>
+  <xacro:tier_chute tier="lower" height="${lower_head_z}"
+                    yaw="${float('$(arg preview_lower_yaw)') if static_preview else 0.0}"
+                    extension="${float('$(arg preview_lower_extension)') if static_preview else 0.0}"/>
+  <xacro:tier_chute tier="upper" height="${upper_head_z}"
+                    yaw="${float('$(arg preview_upper_yaw)') if static_preview else 0.0}"
+                    extension="${float('$(arg preview_upper_extension)') if static_preview else 0.0}"/>
+
+  <xacro:macro name="camera" params="name parent xyz pitch yaw">
+    <link name="${name}_link">
+      <xacro:box_visual name="camera_body" color="frame"
+                        x="0" y="0" z="0" size="0.038 0.083 0.033"/>
+      <xacro:round_visual name="lens_left" color="glass"
+                          x="0.019" y="0.021" z="0" radius="0.009" length="0.004"
+                          rpy="0 ${pi / 2} 0"/>
+      <xacro:round_visual name="lens_right" color="glass"
+                          x="0.019" y="-0.021" z="0" radius="0.009" length="0.004"
+                          rpy="0 ${pi / 2} 0"/>
+      <xacro:box_dynamics x="0.001" y="0" z="0" length="0.042" width="0.083"
+                          height="0.033" mass="0.095"/>
+    </link>
+    <xacro:fixed child="${name}_link" parent="${parent}" xyz="${xyz}"
+                 rpy="0 ${pitch} ${yaw}"/>
+    <link name="${name}_optical_frame"/>
+    <xacro:fixed child="${name}_optical_frame" parent="${name}_link" xyz="0.021 0 0"
+                 rpy="${-pi / 2} 0 ${-pi / 2}"/>
+  </xacro:macro>
+  <xacro:camera name="front_line_camera" parent="base_link"
+                xyz="${chassis_length / 2 - 0.036} 0 0.131" pitch="0.65" yaw="0"/>
+  <xacro:camera name="rear_line_camera" parent="base_link"
+                xyz="${-chassis_length / 2 + 0.035} 0 0.133" pitch="0.65" yaw="${pi}"/>
+  <xacro:macro name="tier_cameras" params="tier">
+    <xacro:camera name="${tier}_left_food_camera" parent="${tier}_head_mount_link"
+                  xyz="0.095 0.103 0.121" pitch="0.55" yaw="${pi / 2}"/>
+    <xacro:camera name="${tier}_right_food_camera" parent="${tier}_head_mount_link"
+                  xyz="0.095 -0.103 0.121" pitch="0.55" yaw="${-pi / 2}"/>
+  </xacro:macro>
+  <xacro:tier_cameras tier="lower"/>
+  <xacro:tier_cameras tier="upper"/>
+
+  <link name="operator_panel_link">
+    <xacro:box_visual name="console" color="frame" x="0" y="0" z="0"
+                      size="0.086 0.067 0.048"/>
+    <xacro:round_visual name="estop_surround" color="duty" x="0" y="0" z="0.026"
+                        radius="0.028" length="0.008"/>
+    <xacro:round_visual name="estop_button" color="stop" x="0" y="0" z="0.039"
+                        radius="0.020" length="0.022"/>
+  </link>
+  <xacro:fixed child="operator_panel_link" parent="base_link"
+               xyz="0.198 ${chassis_width / 2 - 0.042} 0.105"/>
+
+  <link name="dock_contacts_link">
+    <xacro:box_visual name="insulator" color="rubber" x="0" y="0" z="0"
+                      size="0.019 0.158 0.034"/>
+    <xacro:box_visual name="left_contact" color="steel" x="-0.012"
+                      y="0.041" z="0" size="0.008 0.022 0.019"/>
+    <xacro:box_visual name="right_contact" color="steel" x="-0.012"
+                      y="-0.041" z="0" size="0.008 0.022 0.019"/>
+  </link>
+  <xacro:fixed child="dock_contacts_link" parent="base_link"
+               xyz="${-chassis_length / 2 - 0.013} 0 0.010"/>
+
+  <xacro:if value="$(arg preview_static)">
+    <gazebo><static>true</static></gazebo>
+  </xacro:if>
+</robot>

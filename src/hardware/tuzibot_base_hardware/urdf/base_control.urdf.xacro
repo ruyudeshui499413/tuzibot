@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<robot name="tuzibot_base" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="use_mock_hardware" default="true"/>
+  <xacro:arg name="can_interface" default="can0"/>
+  <xacro:arg name="can_mode" default="sdo"/>
+  <xacro:arg name="node_id" default="5"/>
+  <xacro:arg name="left_direction" default="unset"/>
+  <xacro:arg name="right_direction" default="unset"/>
+  <xacro:arg name="left_counts_per_revolution" default="16384"/>
+  <xacro:arg name="right_counts_per_revolution" default="16384"/>
+  <xacro:arg name="max_wheel_rpm" default="10"/>
+  <xacro:arg name="driver_acceleration_ms" default="0"/>
+  <xacro:arg name="driver_deceleration_ms" default="0"/>
+  <xacro:arg name="driver_speed_kp" default="keep"/>
+  <xacro:arg name="driver_speed_ki" default="keep"/>
+  <xacro:arg name="driver_speed_smoothing" default="keep"/>
+  <xacro:arg name="enable_parking" default="false"/>
+
+  <xacro:include filename="$(find tuzibot_description)/urdf/modular/geometry.xacro"/>
+  <xacro:include filename="$(find tuzibot_description)/urdf/modular/steel_chassis.xacro"/>
+  <link name="base_link"/>
+  <xacro:steel_chassis parent="base_link" side="1" equipment="false"/>
+
+  <xacro:macro name="drive_interfaces" params="name">
+    <joint name="${name}">
+      <command_interface name="velocity"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"><param name="initial_value">0.0</param></state_interface>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="TuzibotBase" type="system">
+    <hardware>
+      <xacro:if value="$(arg use_mock_hardware)">
+        <plugin>mock_components/GenericSystem</plugin>
+        <param name="calculate_dynamics">true</param>
+      </xacro:if>
+      <xacro:unless value="$(arg use_mock_hardware)">
+        <plugin>tuzibot_base_hardware/BaseSystem</plugin>
+        <param name="can_interface">$(arg can_interface)</param>
+        <param name="can_mode">$(arg can_mode)</param>
+        <param name="node_id">$(arg node_id)</param>
+        <param name="left_direction">$(arg left_direction)</param>
+        <param name="right_direction">$(arg right_direction)</param>
+        <param name="left_counts_per_revolution">$(arg left_counts_per_revolution)</param>
+        <param name="right_counts_per_revolution">$(arg right_counts_per_revolution)</param>
+        <param name="max_wheel_rpm">$(arg max_wheel_rpm)</param>
+        <param name="driver_acceleration_ms">$(arg driver_acceleration_ms)</param>
+        <param name="driver_deceleration_ms">$(arg driver_deceleration_ms)</param>
+        <param name="driver_speed_kp">$(arg driver_speed_kp)</param>
+        <param name="driver_speed_ki">$(arg driver_speed_ki)</param>
+        <param name="driver_speed_smoothing">$(arg driver_speed_smoothing)</param>
+        <param name="enable_parking">$(arg enable_parking)</param>
+      </xacro:unless>
+    </hardware>
+    <xacro:drive_interfaces name="left_wheel_joint"/>
+    <xacro:drive_interfaces name="right_wheel_joint"/>
+  </ros2_control>
+</robot>

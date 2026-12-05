@@ -1,0 +1,3 @@
+page { background: #f1f4ef; color: #182722; font-size: 27rpx; font-family: sans-serif; }
+button { border-radius: 16rpx; font-size: 26rpx; line-height: 2.7; margin: 0; }
+button::after { border: none; }

@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <material name="compact_profile_4040"><color rgba="0.66 0.74 0.78 1"/></material>
+  <material name="compact_module_mount_4040"><color rgba="0.20 0.56 0.65 1"/></material>
+
+  <xacro:macro name="compact_frame" params="parent side lower upper supply">
+    <!-- X 从车身中心向前。工作侧两柱和车头回撑柱组成 L 形。 -->
+    <xacro:property name="rear_post_x" value="${-0.155}"/>
+    <xacro:property name="front_post_x" value="0.425"/>
+    <xacro:property name="work_y" value="${side*0.235}"/>
+    <xacro:property name="return_y" value="${-side*0.140}"/>
+    <xacro:property name="front_beam_y" value="${(work_y+return_y)/2}"/>
+    <xacro:property name="post_base_z" value="${steel_deck_z+0.004}"/>
+    <xacro:property name="post_top_z" value="${2.350+supply-1.6}"/>
+    <xacro:property name="post_center_z" value="${(post_base_z+post_top_z)/2}"/>
+    <xacro:property name="post_length" value="${post_top_z-post_base_z}"/>
+    <xacro:property name="side_beam_x" value="${(rear_post_x+front_post_x)/2}"/>
+    <xacro:property name="side_beam_length" value="${front_post_x-rear_post_x-0.04}"/>
+
+    <link name="work_side_4040">
+      <xacro:model_box id="work_rear_post_4040" xyz="${rear_post_x} ${work_y} ${post_center_z}"
+        size="0.040 0.040 ${post_length}" material="compact_profile_4040"/>
+      <xacro:model_box id="lower_feeder_rail_4040" xyz="${side_beam_x} ${work_y} ${lower+hose_outlet_height-0.002}"
+        size="${side_beam_length} 0.040 0.040" material="compact_profile_4040"/>
+      <xacro:model_box id="upper_feeder_rail_4040" xyz="${side_beam_x} ${work_y} ${upper+hose_outlet_height-0.002}"
+        size="${side_beam_length} 0.040 0.040" material="compact_profile_4040"/>
+      <xacro:model_box id="buffer_rail_4040" xyz="${side_beam_x} ${work_y} ${supply+0.420}"
+        size="${side_beam_length} 0.040 0.040" material="compact_profile_4040"/>
+      <xacro:model_box id="buffer_support_rear" xyz="-0.015 ${side*0.1975} ${supply+0.420}"
+        size="0.040 0.075 0.040" material="compact_profile_4040"/>
+      <xacro:model_box id="buffer_support_front" xyz="0.169 ${side*0.1975} ${supply+0.420}"
+        size="0.040 0.075 0.040" material="compact_profile_4040"/>
+      <xacro:model_box id="work_top_rail_4040" xyz="${side_beam_x} ${work_y} ${post_top_z-0.020}"
+        size="${side_beam_length} 0.040 0.040" material="compact_profile_4040"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="work_side_4040" xyz="0 0 0"/>
+
+    <link name="front_return_4040">
+      <xacro:model_box id="work_front_post_4040" xyz="${front_post_x} ${work_y} ${post_center_z}"
+        size="0.040 0.040 ${post_length}" material="compact_profile_4040"/>
+      <xacro:model_box id="return_front_post_4040" xyz="${front_post_x} ${return_y} ${post_center_z}"
+        size="0.040 0.040 ${post_length}" material="compact_profile_4040"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="front_return_4040" xyz="0 0 0"/>
+
+    <link name="front_module_crossbars_4040">
+      <xacro:model_box id="module_lower_cross_4040" xyz="${front_post_x} ${front_beam_y} ${steel_deck_z+0.160}"
+        size="0.040 0.335 0.040" material="compact_module_mount_4040"/>
+      <xacro:model_box id="module_middle_cross_4040" xyz="${front_post_x} ${front_beam_y} ${1.430+(supply-1.6)/2}"
+        size="0.040 0.335 0.040" material="compact_module_mount_4040"/>
+      <xacro:model_box id="module_upper_cross_4040" xyz="${front_post_x} ${front_beam_y} ${post_top_z-0.020}"
+        size="0.040 0.335 0.040" material="compact_module_mount_4040"/>
+    </link>
+    <xacro:fixed_mount parent="front_return_4040" child="front_module_crossbars_4040" xyz="0 0 0"/>
+
+  </xacro:macro>
+</robot>

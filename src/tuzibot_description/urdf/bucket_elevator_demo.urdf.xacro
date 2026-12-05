@@ -1,0 +1,106 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="tuzibot_reciprocating_bucket">
+  <xacro:include filename="modular/geometry.xacro"/>
+  <xacro:include filename="modular/elevator.xacro"/>
+  <xacro:arg name="axis" default="module50"/>
+  <xacro:property name="axis_style" value="$(arg axis)"/>
+  <xacro:property name="module_width" value="${0.0 if axis_style == 'custom' else (0.045 if axis_style == 'module45' else 0.050)}"/>
+  <xacro:property name="tower_z" value="0.25"/>
+  <xacro:property name="slide_zero" value="0.095"/>
+  <xacro:property name="lift_stroke" value="1.915"/>
+  <xacro:property name="cam_travel" value="0.26"/>
+  <xacro:property name="cam_start" value="${lift_stroke-cam_travel}"/>
+  <xacro:property name="arm" value="0.120"/>
+  <xacro:property name="tip_angle" value="1.42"/>
+  <xacro:property name="segments" value="${24}"/>
+  <material name="cam_blue"><color rgba="0.10 0.53 0.83 1"/></material>
+
+  <!-- 固定槽的中心线取滚轮中心轨迹，左右槽壁用短板拼出曲线。 -->
+  <xacro:macro name="cam_segment" params="i">
+    <xacro:property name="u0" value="${i/segments}"/>
+    <xacro:property name="u1" value="${(i+1)/segments}"/>
+    <xacro:property name="a0" value="${tip_angle*u0*u0*(3-2*u0)}"/>
+    <xacro:property name="a1" value="${tip_angle*u1*u1*(3-2*u1)}"/>
+    <xacro:property name="x0" value="${-0.045-arm*sin(a0)}"/>
+    <xacro:property name="x1" value="${-0.045-arm*sin(a1)}"/>
+    <xacro:property name="z0" value="${slide_zero+cam_start+cam_travel*u0+arm*cos(a0)}"/>
+    <xacro:property name="z1" value="${slide_zero+cam_start+cam_travel*u1+arm*cos(a1)}"/>
+    <xacro:property name="dx" value="${x1-x0}"/>
+    <xacro:property name="dz" value="${z1-z0}"/>
+    <xacro:property name="segment_length" value="${sqrt(dx*dx+dz*dz)}"/>
+    <xacro:property name="offset" value="0.0185"/>
+    <xacro:property name="x" value="${(x0+x1)/2}"/>
+    <xacro:property name="z" value="${(z0+z1)/2}"/>
+    <xacro:model_box id="cam_near_${i}" xyz="${x+offset*dz/segment_length} 0.193 ${z-offset*dx/segment_length}"
+      size="0.0045 0.021 ${segment_length+0.0015}" rpy="0 ${atan2(dx,dz)} 0" material="cam_blue"/>
+    <xacro:model_box id="cam_far_${i}" xyz="${x-offset*dz/segment_length} 0.193 ${z+offset*dx/segment_length}"
+      size="0.0045 0.021 ${segment_length+0.0015}" rpy="0 ${atan2(dx,dz)} 0" material="cam_blue"/>
+    <xacro:if value="${i+1 &lt; segments}">
+      <xacro:cam_segment i="${i+1}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="open_chute" params="id x0 z0 x1 z1 width material side_setback:=0">
+    <xacro:property name="length" value="${sqrt((x1-x0)**2+(z1-z0)**2)}"/>
+    <xacro:property name="angle" value="${-atan2(z1-z0,x1-x0)}"/>
+    <xacro:property name="side_x" value="${(x0+x1)/2-side_setback*(x1-x0)/(2*length)}"/>
+    <xacro:property name="side_z" value="${(z0+z1)/2+0.021-side_setback*(z1-z0)/(2*length)}"/>
+    <xacro:model_box id="${id}_deck" xyz="${(x0+x1)/2} 0 ${(z0+z1)/2}"
+      size="${length} ${width} 0.005" rpy="0 ${angle} 0" material="${material}"/>
+    <xacro:model_box id="${id}_side_l" xyz="${side_x} ${(width-0.005)/2} ${side_z}"
+      size="${length-side_setback} 0.005 0.042" rpy="0 ${angle} 0" material="${material}"/>
+    <xacro:model_box id="${id}_side_r" xyz="${side_x} ${-(width-0.005)/2} ${side_z}"
+      size="${length-side_setback} 0.005 0.042" rpy="0 ${angle} 0" material="${material}"/>
+  </xacro:macro>
+
+  <link name="base_link">
+    <xacro:model_box id="stand_base" xyz="-0.15 0 0.230" size="0.93 0.52 0.040" material="frame"/>
+    <xacro:model_box id="stand_foot_l" xyz="-0.36 0 0.105" size="0.065 0.48 0.21" material="frame"/>
+    <xacro:model_box id="stand_foot_r" xyz="0.24 0 0.105" size="0.065 0.48 0.21" material="frame"/>
+    <xacro:open_chute id="charging_chute" x0="-0.445" z0="0.720" x1="-0.118" z1="0.453"
+      width="0.13" material="main"/>
+    <xacro:model_box id="charge_support" xyz="-0.376 0 0.443" size="0.037 0.13 0.385" material="frame"/>
+    <xacro:open_chute id="upper_chute" x0="-0.307" z0="1.939" x1="-0.116" z1="2.115"
+      width="0.190" material="buffer" side_setback="0.045"/>
+    <xacro:model_box id="cache_mast" xyz="-0.545 -0.176 1.025" size="0.037 0.044 1.55" material="frame"/>
+    <xacro:model_box id="cache_mount" xyz="-0.454 -0.115 1.777" size="0.305 0.165 0.028" material="frame"/>
+  </link>
+
+  <link name="top_buffer">
+    <xacro:hopper_walls tx="0.380" ty="0.260" bx="0.380" by="0.110"
+      wedge="0.130" straight="0.060" wall="0.004" material="buffer"/>
+    <xacro:model_box id="receiver_outlet_plate" xyz="0 0 -0.006" size="0.394 0.126 0.012" material="steel"/>
+    <xacro:model_box id="receiver_drop" xyz="0 0 -0.043" size="0.110 0.106 0.068" material="frame"/>
+  </link>
+  <xacro:fixed_mount parent="base_link" child="top_buffer" xyz="-0.460 0 1.766"/>
+
+  <xacro:bucket_elevator parent="base_link" xyz="0 0 ${tower_z}" extra_lift="0"
+    drive_at_base="1" follower_arm="${arm}" tip_limit="${-tip_angle}" module_width="${module_width}"/>
+  <link name="fixed_cam_track">
+    <xacro:cam_segment i="${0}"/>
+    <!-- 槽背板与滚轮轴向留空，横撑接到导向立柱外侧。 -->
+    <xacro:model_box id="cam_backplate" xyz="-0.096 0.225 ${slide_zero+cam_start+0.193}"
+      size="0.207 0.012 0.234" material="frame"/>
+    <xacro:if value="${module_width > 0}">
+      <xacro:model_box id="module_rear_bracket" xyz="0.207 0.106 1.959"
+        size="0.034 0.249 0.050" material="frame"/>
+      <xacro:model_box id="module_cam_bracket" xyz="0.034 0.225 1.959"
+        size="0.365 0.015 0.045" material="frame"/>
+    </xacro:if>
+    <xacro:unless value="${module_width > 0}">
+      <xacro:model_box id="cam_mount_upper" xyz="-0.002 0.179 2.055"
+        size="0.032 0.086 0.020" material="frame"/>
+      <xacro:model_box id="cam_mount_lower" xyz="-0.002 0.177 1.827"
+        size="0.030 0.084 0.020" material="frame"/>
+    </xacro:unless>
+    <xacro:property name="sensor_x" value="${0.170 if module_width else 0.127}"/>
+    <xacro:property name="sensor_y" value="${-0.044 if module_width else -0.134}"/>
+    <xacro:model_box id="upper_position_sensor" xyz="${sensor_x} ${sensor_y} ${slide_zero+lift_stroke}"
+      size="0.028 0.028 0.036" material="main"/>
+    <xacro:model_box id="lower_position_sensor" xyz="${sensor_x} ${sensor_y} ${slide_zero}"
+      size="0.028 0.028 0.036" material="main"/>
+  </link>
+  <xacro:fixed_mount parent="bucket_elevator" child="fixed_cam_track" xyz="0 0 0"/>
+  <link name="cam_engagement_height"/>
+  <xacro:fixed_mount parent="bucket_elevator" child="cam_engagement_height" xyz="0 0 ${slide_zero+cam_start}"/>
+</robot>

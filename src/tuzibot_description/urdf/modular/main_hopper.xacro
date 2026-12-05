@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="main_hopper" params="parent xyz">
+    <link name="main_hopper">
+      <!-- 约 265 L。窄长的楔形底由槽式绞龙取料，短斜绞龙把料送进停在底位的单斗。 -->
+      <xacro:hopper_walls tx="1.0" ty="0.49" bx="1.0" by="0.15" wedge="0.23" straight="0.39" wall="0.005" material="main"/>
+      <!-- 后部补料口留孔。 -->
+      <xacro:model_box id="lid_main" xyz="0.1075 0 0.625" size="0.795 0.50 0.010" material="main"/>
+      <xacro:model_box id="lid_rear" xyz="-0.4775 0 0.625" size="0.055 0.50 0.010" material="main"/>
+      <xacro:model_box id="lid_port_left" xyz="-0.37 0.176 0.625" size="0.16 0.148 0.010" material="main"/>
+      <xacro:model_box id="lid_port_right" xyz="-0.37 -0.176 0.625" size="0.16 0.148 0.010" material="main"/>
+      <xacro:model_box id="port_rail_left" xyz="-0.37 0.104 0.645" size="0.17 0.009 0.030" material="gate"/>
+      <xacro:model_box id="port_rail_right" xyz="-0.37 -0.104 0.645" size="0.17 0.009 0.030" material="gate"/>
+      <xacro:model_box id="port_rear" xyz="-0.454 0 0.645" size="0.008 0.20 0.030" material="gate"/>
+      <xacro:model_box id="port_front" xyz="-0.286 0 0.645" size="0.008 0.20 0.030" material="gate"/>
+      <xacro:model_box id="extractor_surround" xyz="0 0 0.007" size="1.01 0.158 0.047" material="steel"/>
+      <xacro:tube_segment id="inclined_loading_screw" a="${[0.31,0,0.03]}" b="${[0.510,0,0.335]}" radius="0.032" material="steel"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="main_hopper" xyz="${xyz}"/>
+    <link name="bucket_load_spout">
+      <xacro:model_box id="loading_spout" xyz="0 0 0.073" size="0.030 0.071 0.146" material="gate"/>
+    </link>
+    <joint name="bucket_load_spout_joint" type="revolute">
+      <parent link="main_hopper"/><child link="bucket_load_spout"/>
+      <origin xyz="0.525 0 0.335"/><axis xyz="0 1 0"/>
+      <limit lower="0" upper="2.42" velocity="1.8" effort="20"/>
+    </joint>
+  </xacro:macro>
+</robot>

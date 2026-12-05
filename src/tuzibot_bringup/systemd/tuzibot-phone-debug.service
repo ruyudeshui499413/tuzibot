@@ -1,0 +1,18 @@
+[Unit]
+Description=Tuzibot BLE phone debug and onboard IMU
+
+[Service]
+Type=simple
+WorkingDirectory=%h/tuzibot
+Environment=ROS_DOMAIN_ID=167
+Environment=ROS_LOCALHOST_ONLY=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/bin/bash src/tuzibot_bringup/systemd/start-phone-debug.sh
+Restart=always
+RestartSec=3
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

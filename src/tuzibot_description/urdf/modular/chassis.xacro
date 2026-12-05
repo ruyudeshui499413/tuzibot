@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="chassis_wheel" params="id x y parent">
+    <link name="${id}">
+      <xacro:model_cylinder id="tire" xyz="0 0 0" radius="0.125" length="0.070" rpy="${pi/2} 0 0" material="rubber"/>
+      <xacro:model_cylinder id="hub" xyz="0 0 0" radius="0.064" length="0.079" rpy="${pi/2} 0 0" material="steel" collide="false"/>
+    </link>
+    <joint name="${id}_joint" type="continuous">
+      <parent link="${parent}"/><child link="${id}"/>
+      <origin xyz="${x} ${y} 0.125"/><axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="chassis" params="parent">
+    <link name="chassis">
+      <xacro:model_box id="deck" xyz="0 0 0.250" size="1.22 0.50 0.056" material="frame"/>
+      <xacro:model_box id="battery" xyz="-0.06 0 0.151" size="0.55 0.30 0.142" material="steel"/>
+      <xacro:model_box id="front_bumper" xyz="0.631 0 0.216" size="0.058 0.56 0.082" material="rubber"/>
+      <xacro:model_box id="rear_bumper" xyz="-0.631 0 0.216" size="0.058 0.56 0.082" material="rubber"/>
+      <xacro:model_box id="side_left" xyz="0 0.263 0.235" size="1.21 0.034 0.083" material="frame"/>
+      <xacro:model_box id="side_right" xyz="0 -0.263 0.235" size="1.21 0.034 0.083" material="frame"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="chassis" xyz="0 0 0"/>
+    <xacro:chassis_wheel id="front_left_wheel" parent="chassis" x="0.44" y="0.225"/>
+    <xacro:chassis_wheel id="front_right_wheel" parent="chassis" x="0.44" y="-0.225"/>
+    <xacro:chassis_wheel id="rear_left_wheel" parent="chassis" x="-0.44" y="0.225"/>
+    <xacro:chassis_wheel id="rear_right_wheel" parent="chassis" x="-0.44" y="-0.225"/>
+  </xacro:macro>
+</robot>

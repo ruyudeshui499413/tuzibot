@@ -1,0 +1,97 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="hose_outlet_height" value="0.100"/>
+  <xacro:property name="hose_lower_mount_offset" value="0.352"/>
+  <xacro:property name="hose_upper_mount_offset" value="0.252"/>
+  <xacro:property name="hose_inlet_y" value="0.168"/>
+  <xacro:property name="hose_lower_inlet_rise" value="0.430"/>
+  <xacro:property name="hose_upper_inlet_rise" value="0.360"/>
+
+  <!-- 固定弯头的圆弧由短管段近似，中心线从竖直转到进管的 45°。 -->
+  <xacro:macro name="nozzle_elbow_arc" params="side y z radius tube_radius step:=0">
+    <xacro:property name="a" value="${step*pi/12}"/>
+    <xacro:property name="b" value="${(step+1)*pi/12}"/>
+    <xacro:tube_segment id="elbow_arc_${step}"
+      a="${[0,side*(y-radius*(1-cos(a))),z+radius*sin(a)]}"
+      b="${[0,side*(y-radius*(1-cos(b))),z+radius*sin(b)]}"
+      radius="${tube_radius}" material="gate"/>
+    <xacro:if value="${step &lt; 2}">
+      <xacro:nozzle_elbow_arc side="${side}" y="${y}" z="${z}" radius="${radius}"
+        tube_radius="${tube_radius}" step="${step+1}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="hose_nozzle_stage" params="id parent x rim side offset inlet_z">
+    <xacro:property name="exit_y" value="0.238"/>
+    <xacro:property name="exit_z" value="0.032"/>
+    <xacro:property name="camera_y" value="0.170"/>
+    <xacro:property name="tube_radius" value="0.021"/>
+    <xacro:property name="hose_angle" value="${pi/4}"/>
+    <xacro:property name="elbow_radius" value="0.030"/>
+    <xacro:property name="vertical_length" value="0.012"/>
+    <xacro:property name="arc_top_y" value="${exit_y-elbow_radius*(1-cos(hose_angle))}"/>
+    <xacro:property name="arc_top_z" value="${exit_z+vertical_length+elbow_radius*sin(hose_angle)}"/>
+    <xacro:property name="inlet_y" value="${exit_y-0.040}"/>
+    <xacro:property name="nozzle_inlet_z" value="${arc_top_z+(arc_top_y-inlet_y)/tan(hose_angle)}"/>
+    <xacro:property name="beam_y" value="${0.235-offset}"/>
+    <link name="${id}_nozzle_mount">
+      <!-- 两根外伸梁把滑台底座接到作业侧横梁。安装高度在停机时调节。 -->
+      <xacro:model_box id="mount_plate" xyz="0 ${side*beam_y} 0.030"
+        size="0.166 0.016 0.060" material="steel"/>
+      <xacro:model_box id="cantilever_front" xyz="0.060 ${side*(beam_y+0.236)/2} 0.023"
+        size="0.025 ${0.236-beam_y} 0.024" material="compact_module_mount_4040"/>
+      <xacro:model_box id="cantilever_rear" xyz="-0.060 ${side*(beam_y+0.236)/2} 0.023"
+        size="0.025 ${0.236-beam_y} 0.024" material="compact_module_mount_4040"/>
+      <xacro:model_box id="rail_attachment" xyz="0 ${side*0.236} 0.030"
+        size="0.145 0.018 0.034" material="frame"/>
+      <xacro:model_box id="fixed_slide" xyz="0 ${side*0.097} 0.072" size="0.045 0.249 0.030" material="frame"/>
+      <xacro:model_box id="slide_motor" xyz="-0.047 ${side*0.158} 0.070" size="0.045 0.080 0.037" material="frame"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="${id}_nozzle_mount"
+      xyz="${x} ${side*offset} ${rim+hose_outlet_height-exit_z}"/>
+    <link name="${id}_hose_inlet"/>
+    <xacro:fixed_mount parent="${id}_nozzle_mount" child="${id}_hose_inlet"
+      xyz="0 ${side*(hose_inlet_y-offset)} ${inlet_z-rim-hose_outlet_height+exit_z}"/>
+    <link name="${id}_nozzle_slide_a">
+      <xacro:model_box id="slide_a" xyz="0 ${side*0.101} 0.072" size="0.035 0.237 0.022" material="steel"/>
+    </link>
+    <link name="${id}_nozzle_slide_b">
+      <xacro:model_box id="slide_b" xyz="0 ${side*0.105} 0.072" size="0.026 0.223 0.016" material="steel"/>
+    </link>
+    <link name="${id}_nozzle_tip_stage">
+      <!-- 软管斜接用于避开接粪板并减少折扁，弯头固定在滑台上，出料口竖直。 -->
+      <xacro:model_box id="tip_rod" xyz="0 ${side*0.091} 0.072" size="0.018 0.174 0.012" material="steel"/>
+      <xacro:model_box id="elbow_support" xyz="0 ${side*0.190} 0.081" size="0.018 0.037 0.015" material="steel"/>
+      <xacro:model_box id="camera_tab" xyz="0.028 ${side*camera_y} 0.075"
+        size="0.056 0.020 0.010" material="steel"/>
+    </link>
+    <link name="${id}_nozzle_elbow">
+      <xacro:tube_segment id="elbow_inlet" a="${[0,side*inlet_y,nozzle_inlet_z]}"
+        b="${[0,side*arc_top_y,arc_top_z]}" radius="${tube_radius}" material="gate"/>
+      <xacro:nozzle_elbow_arc side="${side}" y="${exit_y}" z="${exit_z+vertical_length}"
+        radius="${elbow_radius}" tube_radius="${tube_radius}"/>
+      <xacro:model_cylinder id="hose_clamp"
+        xyz="0 ${side*(inlet_y+0.008*sin(hose_angle))} ${nozzle_inlet_z-0.008*cos(hose_angle)}"
+        radius="0.025" length="0.012" rpy="${side*hose_angle} 0 0" material="steel"/>
+      <xacro:model_cylinder id="vertical_outlet" xyz="0 ${side*exit_y} ${exit_z+vertical_length/2}"
+        radius="${tube_radius}" length="${vertical_length}" material="gate"/>
+    </link>
+    <xacro:fixed_mount parent="${id}_nozzle_tip_stage" child="${id}_nozzle_elbow" xyz="0 0 0"/>
+    <xacro:prismatic_slide id="${id}_reach_joint" parent="${id}_nozzle_mount" child="${id}_nozzle_slide_a"
+      xyz="0 0 0" axis="0 ${side} 0" lower="0" upper="0.15" speed="0.10" effort="120"/>
+    <xacro:prismatic_slide id="${id}_reach_secondary_joint" parent="${id}_nozzle_slide_a" child="${id}_nozzle_slide_b"
+      xyz="0 0 0" axis="0 ${side} 0" lower="0" upper="0.15" speed="0.10" effort="120" mimic="${id}_reach_joint"/>
+    <xacro:prismatic_slide id="${id}_reach_tip_joint" parent="${id}_nozzle_slide_b" child="${id}_nozzle_tip_stage"
+      xyz="0 0 0" axis="0 ${side} 0" lower="0" upper="0.15" speed="0.10" effort="120" mimic="${id}_reach_joint"/>
+    <link name="${id}_hose_nozzle"/>
+    <xacro:fixed_mount parent="${id}_nozzle_elbow" child="${id}_hose_nozzle"
+      xyz="0 ${side*inlet_y} ${nozzle_inlet_z}"
+      rpy="${side*hose_angle} 0 0"/>
+    <link name="${id}_drop"/>
+    <xacro:fixed_mount parent="${id}_nozzle_elbow" child="${id}_drop"
+      xyz="0 ${side*exit_y} ${exit_z}"/>
+    <xacro:rgb_camera id="${id}_top_rgb_camera" parent="${id}_nozzle_tip_stage"
+      xyz="0.041 ${side*camera_y} ${exit_z+0.025}" rpy="0 ${pi/2} 0"
+      depth="0.020" width="0.030" height="0.030" lens_radius="0.0075"/>
+  </xacro:macro>
+</robot>

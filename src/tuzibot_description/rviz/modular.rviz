@@ -1,0 +1,53 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Floor grid
+      Cell Size: 0.2
+      Plane Cell Count: 25
+      Alpha: 0.34
+      Color: 143; 159; 169
+      Enabled: true
+      Value: true
+    - Class: rviz_default_plugins/RobotModel
+      Name: Mechanical assembly
+      Description Source: Topic
+      Description Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: robot_description
+      Alpha: 1
+      Enabled: true
+      Value: true
+      Visual Enabled: true
+  Enabled: true
+  Global Options:
+    Background Color: 226; 232; 235
+    Fixed Frame: base_link
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 3.9
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 1.12
+      Near Clip Distance: 0.01
+      Pitch: 0.28
+      Target Frame: <Fixed Frame>
+      Yaw: 0.90
+    Saved: ~
+Window Geometry:
+  Height: 790
+  Width: 1250

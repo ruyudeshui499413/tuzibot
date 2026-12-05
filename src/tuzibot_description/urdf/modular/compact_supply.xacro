@@ -1,0 +1,78 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="compact_main_hopper" params="parent xyz side">
+    <link name="main_hopper">
+      <!-- 内尺寸 640 × 420 × 520 mm，楔斗底槽宽 150 mm。 -->
+      <xacro:hopper_walls tx="0.640" ty="0.420" bx="0.640" by="0.150"
+        wedge="0.200" straight="0.320" wall="0.005" material="main"/>
+      <xacro:model_box id="main_cover" xyz="0.105 0 0.530" size="0.440 0.430 0.010" material="main"/>
+      <xacro:model_box id="rear_cover" xyz="-0.298 0 0.530" size="0.054 0.430 0.010" material="main"/>
+      <xacro:model_box id="fill_port_left" xyz="-0.193 0.158 0.530" size="0.156 0.114 0.010" material="gate"/>
+      <xacro:model_box id="fill_port_right" xyz="-0.193 -0.158 0.530" size="0.156 0.114 0.010" material="gate"/>
+      <xacro:model_box id="extractor_trough" xyz="0 0 0.011" size="0.646 0.158 0.026" material="steel"/>
+      <xacro:model_box id="rear_hopper_saddle" xyz="-0.240 0 -0.005" size="0.040 0.214 0.010" material="steel"/>
+      <xacro:model_box id="front_hopper_saddle" xyz="0.250 0 -0.005"
+        size="0.040 0.214 0.010" material="steel"/>
+      <xacro:tube_segment id="charging_screw" a="${[0.296,0,0.034]}" b="${[0.301,side*0.0725,0.367]}"
+        radius="0.020" material="steel"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="main_hopper" xyz="${xyz}"/>
+    <link name="bucket_load_spout">
+      <xacro:model_box id="spout_upper" xyz="0.031 0 -0.006" size="0.070 0.049 0.006" material="gate"/>
+      <xacro:model_box id="spout_left" xyz="0.031 0.025 -0.020" size="0.070 0.005 0.033" material="gate"/>
+      <xacro:model_box id="spout_right" xyz="0.031 -0.025 -0.020" size="0.070 0.005 0.033" material="gate"/>
+    </link>
+    <joint name="bucket_load_spout_joint" type="revolute">
+      <parent link="main_hopper"/><child link="bucket_load_spout"/>
+      <origin xyz="0.301 ${side*0.0725} 0.367" rpy="0 -2.78 0"/><axis xyz="0 1 0"/>
+      <limit lower="0" upper="3.10" velocity="1.8" effort="20"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="compact_buffer" params="parent upper side outlets">
+    <link name="buffer_hopper">
+      <xacro:hopper_end side="${-1}" tx="0.300" ty="0.230" bx="0.300" wedge="0.080" straight="0.105" wall="0.004" material="buffer"/>
+      <xacro:hopper_end side="${1}" tx="0.300" ty="0.230" bx="0.300" wedge="0.080" straight="0.105" wall="0.004" material="buffer"/>
+      <xacro:hopper_side side="${-1}" tx="0.300" ty="0.230" by="0.140" wedge="0.080" straight="0.105" wall="0.004" material="buffer"/>
+      <xacro:hopper_side side="${1}" tx="0.300" ty="0.230" by="0.140" wedge="0.080" straight="0.105" wall="0.004" material="buffer"/>
+      <xacro:model_box id="rear_cover" xyz="-0.060 0 0.188" size="0.186 0.238 0.006" material="buffer"/>
+      <xacro:model_box id="floor_left" xyz="0 0.049 -0.003" size="0.306 0.041 0.006" material="steel"/>
+      <xacro:model_box id="floor_right" xyz="0 -0.049 -0.003" size="0.306 0.041 0.006" material="steel"/>
+      <xacro:model_box id="floor_rear" xyz="-0.136 0 -0.003" size="0.034 0.057 0.006" material="steel"/>
+      <xacro:model_box id="floor_front" xyz="0.111 0 -0.003" size="0.084 0.057 0.006" material="steel"/>
+      <xacro:if value="${outlets == 3}">
+        <xacro:model_box id="center_dividers_a" xyz="-0.054 0 -0.003" size="0.033 0.057 0.006" material="steel"/>
+        <xacro:model_box id="center_dividers_b" xyz="0.016 0 -0.003" size="0.033 0.057 0.006" material="steel"/>
+        <xacro:model_box id="spare_port_cap" xyz="-0.019 0 -0.009" size="0.047 0.067 0.008" material="gate"/>
+      </xacro:if>
+      <xacro:unless value="${outlets == 3}">
+        <xacro:model_box id="center_floor" xyz="-0.019 0 -0.003" size="0.103 0.057 0.006" material="steel"/>
+      </xacro:unless>
+      <xacro:model_box id="flexible_catch_tongue" xyz="0.110 0 0.199" size="0.099 0.203 0.007"
+        rpy="0 -0.42 0" material="hose"/>
+      <xacro:model_box id="left_mount" xyz="-0.070 ${side*0.132} 0.110" size="0.055 0.045 0.040" material="steel"/>
+      <xacro:model_box id="right_mount" xyz="0.114 ${side*0.132} 0.110" size="0.055 0.045 0.040" material="steel"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="buffer_hopper" xyz="0.055 ${side*0.0475} ${upper+0.310}"/>
+  </xacro:macro>
+
+  <xacro:macro name="compact_metering" params="parent side upper lower_inlet_z upper_inlet_z">
+    <xacro:property name="feed_auger_z" value="${upper+0.283}"/>
+    <xacro:property name="coupler_y" value="${side*0.1255}"/>
+    <xacro:property name="inlet_y" value="${side*hose_inlet_y}"/>
+    <link name="metering_augers">
+      <xacro:auger_body id="lower" x="-0.09" side="${side}"/>
+      <xacro:auger_body id="upper" x="0.04" side="${side}"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="metering_augers" xyz="0.055 ${side*0.0475} ${feed_auger_z}"/>
+    <link name="compact_fixed_hoses">
+      <xacro:tube_segment id="lower_vertical" a="${[-0.035,coupler_y,feed_auger_z-0.042]}"
+        b="${[-0.095,side*0.150,lower_inlet_z+0.050]}" radius="0.021" material="hose"/>
+      <xacro:tube_segment id="lower_fixed_tail" a="${[-0.095,side*0.150,lower_inlet_z+0.050]}"
+        b="${[0.025,inlet_y,lower_inlet_z]}" radius="0.021" material="hose"/>
+      <xacro:tube_segment id="upper_fixed_tail" a="${[0.095,coupler_y,feed_auger_z-0.042]}"
+        b="${[0.025,inlet_y,upper_inlet_z]}" radius="0.021" material="hose"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="compact_fixed_hoses" xyz="0 0 0"/>
+  </xacro:macro>
+</robot>

@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="compact_lift" params="parent xyz lift_delta side">
+    <link name="front_linear_module_50">
+      <xacro:commercial_belt_axis width="0.050" extra_lift="${lift_delta}" show_foot="false" motor_side="${side}"/>
+      <!-- 顶部固定压点由料斗侧门短臂经过，软接舌留在缓存仓入口。 -->
+      <xacro:model_box id="gate_stop_mount" xyz="0.096 ${side*0.113} ${1.935+lift_delta}"
+        size="0.134 0.026 0.018" material="frame"/>
+      <xacro:model_cylinder id="gate_stop_roller" xyz="0.026 ${side*0.118} ${1.929+lift_delta}"
+        radius="0.009" length="0.015" rpy="${pi/2} 0 0" material="gate"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="front_linear_module_50" xyz="${xyz}"/>
+    <link name="bucket_carriage">
+      <xacro:model_box id="module_slide" xyz="0.138 0 0" size="0.016 0.076 0.084" material="gate"/>
+      <xacro:model_box id="bucket_adapter" xyz="0.125 0 -0.015" size="0.014 0.108 0.082" material="frame"/>
+    </link>
+    <xacro:prismatic_slide id="bucket_lift_joint" parent="front_linear_module_50" child="bucket_carriage"
+      xyz="0 0 0.16" axis="0 0 1" lower="0" upper="${1.88+lift_delta}" speed="0.55" effort="200"/>
+    <link name="lift_bucket">
+      <!-- 窄斗占位 105 × 215 × 280 mm。下部斜底导向朝后的侧门。 -->
+      <xacro:model_box id="back_wall" xyz="0.122 0 -0.030" size="0.005 0.215 0.280" material="cassette"/>
+      <xacro:model_box id="left_wall" xyz="0.0725 0.1055 -0.030" size="0.105 0.004 0.280" material="cassette"/>
+      <xacro:model_box id="right_wall" xyz="0.0725 -0.1055 -0.030" size="0.105 0.004 0.280" material="cassette"/>
+      <xacro:model_box id="front_wall" xyz="0.0225 0 0.0315" size="0.005 0.207 0.157" material="cassette"/>
+      <xacro:model_box id="sloped_floor" xyz="0.073 0 -0.137" size="0.118 0.204 0.005" rpy="0 -0.50 0" material="cassette"/>
+      <xacro:model_cylinder id="door_pin" xyz="0.021 0 -0.047" radius="0.004" length="0.233"
+        rpy="${pi/2} 0 0" material="steel"/>
+    </link>
+    <xacro:fixed_mount parent="bucket_carriage" child="lift_bucket" xyz="0 0 0"/>
+    <link name="bucket_side_gate">
+      <xacro:model_box id="gate_leaf" xyz="0 0 -0.060" size="0.005 0.200 0.120" material="gate"/>
+      <xacro:model_box id="short_trip_arm" xyz="0.024 ${side*0.111} 0" size="0.052 0.008 0.010" material="steel"/>
+    </link>
+    <joint name="bucket_gate_joint" type="revolute">
+      <parent link="lift_bucket"/><child link="bucket_side_gate"/>
+      <origin xyz="0.021 0 -0.047"/><axis xyz="0 1 0"/>
+      <limit lower="0" upper="0.82" velocity="1.3" effort="10"/>
+    </joint>
+  </xacro:macro>
+</robot>

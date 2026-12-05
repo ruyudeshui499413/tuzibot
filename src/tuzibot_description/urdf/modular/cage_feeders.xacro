@@ -1,0 +1,98 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- 两个模型共用食盒几何。 -->
+  <xacro:property name="tube_feeder_height" value="0.400"/>
+
+  <!-- 按圆周分片保留空心料筒、漏斗和盘沿。半径按外廓标注。 -->
+  <xacro:macro name="feeder_ring" params="id x y z lower_radius upper_radius height wall color index:=0">
+    <xacro:property name="segments" value="16"/>
+    <xacro:property name="angle" value="${2*pi*index/segments}"/>
+    <xacro:property name="radius" value="${(lower_radius+upper_radius)/2*cos(pi/segments)-wall/2}"/>
+    <xacro:property name="pitch" value="${atan2((upper_radius-lower_radius)*cos(pi/segments),height)}"/>
+    <xacro:feeder_box id="${id}_${index}" xyz="${x+radius*cos(angle)} ${y+radius*sin(angle)} ${z}"
+      size="${wall} ${2*max(lower_radius,upper_radius)*sin(pi/segments)} ${height/cos(pitch)}"
+      rpy="0 ${pitch} ${angle}" color="${color}"/>
+    <xacro:if value="${index+1 &lt; segments}">
+      <xacro:feeder_ring id="${id}" x="${x}" y="${y}" z="${z}" lower_radius="${lower_radius}"
+        upper_radius="${upper_radius}" height="${height}" wall="${wall}" color="${color}" index="${index+1}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <!-- 同一块插板的锥口段用相接的薄片拟合，宽度延伸到对应高度的筒壁。 -->
+  <xacro:macro name="tube_flare_divider" params="id x y rim height bottom_radius top_radius thickness wall index:=1">
+    <xacro:property name="steps" value="8"/>
+    <xacro:property name="step" value="${height/steps}"/>
+    <xacro:property name="top_z" value="${rim-height+index*step}"/>
+    <xacro:property name="radius" value="${bottom_radius+(top_radius-bottom_radius)*index/steps}"/>
+    <xacro:property name="width" value="${2*(radius*cos(pi/16)-wall+0.001)}"/>
+    <xacro:feeder_box id="${id}_divider_${'top' if index == steps else 'flare_'+str(index)}"
+      xyz="${x} ${y} ${top_z-(step+0.0002)/2}" size="${thickness} ${width} ${step+0.0002}" color="feeder_blue"/>
+    <xacro:if value="${index &lt; steps}">
+      <xacro:tube_flare_divider id="${id}" x="${x}" y="${y}" rim="${rim}" height="${height}"
+        bottom_radius="${bottom_radius}" top_radius="${top_radius}" thickness="${thickness}" wall="${wall}" index="${index+1}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="shared_tube_feeder" params="id x y rim">
+    <xacro:property name="bottom" value="${rim-tube_feeder_height}"/>
+    <xacro:property name="flare_height" value="0.072"/>
+    <xacro:property name="tube_bottom" value="${bottom+0.028}"/>
+    <xacro:property name="flare_bottom" value="${rim-flare_height}"/>
+    <xacro:property name="tube_radius" value="0.05"/>
+    <xacro:property name="mouth_radius" value="0.0875"/>
+    <xacro:property name="pan_radius" value="0.115"/>
+    <xacro:property name="tube_wall" value="0.0035"/>
+    <xacro:property name="rim_wall" value="0.004"/>
+    <xacro:property name="divider_thickness" value="0.004"/>
+    <xacro:feeder_disc id="${id}_pan_bottom" xyz="${x} ${y} ${bottom+0.003}"
+      radius="${pan_radius}" height="0.006" color="feeder_white"/>
+    <xacro:feeder_ring id="${id}_pan_rim" x="${x}" y="${y}" z="${bottom+0.028}"
+      lower_radius="${pan_radius}" upper_radius="${pan_radius}" height="0.044" wall="${rim_wall}" color="feeder_green"/>
+    <xacro:feeder_ring id="${id}_tube" x="${x}" y="${y}" z="${(tube_bottom+flare_bottom)/2}"
+      lower_radius="${tube_radius}" upper_radius="${tube_radius}" height="${flare_bottom-tube_bottom}" wall="${tube_wall}" color="feeder_white"/>
+    <xacro:feeder_ring id="${id}_mouth" x="${x}" y="${y}" z="${rim-flare_height/2}"
+      lower_radius="${tube_radius}" upper_radius="${mouth_radius}" height="${flare_height}" wall="${rim_wall}" color="feeder_green"/>
+    <!-- 默认装着整块活动插板。锥口、直筒与料盘的板段相接，分隔同一筒的两个笼位。 -->
+    <xacro:tube_flare_divider id="${id}" x="${x}" y="${y}" rim="${rim}" height="${flare_height}"
+      bottom_radius="${tube_radius}" top_radius="${mouth_radius}" thickness="${divider_thickness}" wall="${rim_wall}"/>
+    <xacro:feeder_box id="${id}_divider_tube" xyz="${x} ${y} ${(tube_bottom+flare_bottom)/2}"
+      size="${divider_thickness} ${2*(tube_radius*cos(pi/16)-tube_wall+0.001)} ${flare_bottom-tube_bottom+0.002}" color="feeder_blue"/>
+    <xacro:feeder_box id="${id}_pan_divider" xyz="${x} ${y} ${bottom+0.0275}"
+      size="${divider_thickness} ${2*(pan_radius*cos(pi/16)-rim_wall+0.001)} 0.045" color="feeder_blue"/>
+  </xacro:macro>
+
+  <xacro:macro name="square_hopper_feeder" params="id x edge_y side rim variant">
+    <xacro:property name="white" value="${variant == 'white'}"/>
+    <xacro:property name="wall" value="0.004"/>
+    <xacro:property name="width" value="${0.145 if white else 0.125}"/>
+    <xacro:property name="depth" value="${0.115 if white else 0.100}"/>
+    <xacro:property name="height" value="${0.160 if white else 0.140}"/>
+    <xacro:property name="body_color" value="${'feeder_white' if white else 'feeder_green'}"/>
+    <xacro:property name="front" value="${edge_y+side*depth}"/>
+    <xacro:property name="middle" value="${edge_y+side*depth/2}"/>
+    <xacro:property name="bottom" value="${rim-height}"/>
+    <xacro:property name="tray_depth" value="0.080"/>
+    <xacro:property name="tray_width" value="${0.140 if white else 0.115}"/>
+    <xacro:property name="tray_height" value="${0.050 if white else 0.060}"/>
+    <xacro:property name="tray_wall" value="0.0125"/>
+    <xacro:feeder_box id="${id}_bottom" xyz="${x} ${middle} ${bottom+wall/2}"
+      size="${width} ${depth} ${wall}" color="${body_color}"/>
+    <xacro:feeder_box id="${id}_near" xyz="${x} ${edge_y+side*wall/2} ${rim-height/2}"
+      size="${width} ${wall} ${height}" color="${body_color}"/>
+    <xacro:feeder_box id="${id}_far" xyz="${x} ${front-side*wall/2} ${rim-(height-0.028)/2}"
+      size="${width} ${wall} ${height-0.028}" color="${body_color}"/>
+    <xacro:feeder_box id="${id}_left" xyz="${x-(width-wall)/2} ${middle} ${rim-height/2}"
+      size="${wall} ${depth-2*wall} ${height}" color="${body_color}"/>
+    <xacro:feeder_box id="${id}_right" xyz="${x+(width-wall)/2} ${middle} ${rim-height/2}"
+      size="${wall} ${depth-2*wall} ${height}" color="${body_color}"/>
+    <!-- 绿盒沿用白盒图示的 8 cm 槽深。底部留有连到吃料槽的出口。 -->
+    <xacro:feeder_box id="${id}_tray_bottom" xyz="${x} ${front+side*tray_depth/2} ${bottom+wall/2}"
+      size="${tray_width} ${tray_depth} ${wall}" color="${body_color}"/>
+    <xacro:feeder_box id="${id}_tray_left" xyz="${x-(tray_width-tray_wall)/2} ${front+side*tray_depth/2} ${bottom+tray_height/2}"
+      size="${tray_wall} ${tray_depth} ${tray_height}" color="feeder_steel"/>
+    <xacro:feeder_box id="${id}_tray_right" xyz="${x+(tray_width-tray_wall)/2} ${front+side*tray_depth/2} ${bottom+tray_height/2}"
+      size="${tray_wall} ${tray_depth} ${tray_height}" color="feeder_steel"/>
+    <xacro:feeder_box id="${id}_tray_end" xyz="${x} ${front+side*(tray_depth-0.006)} ${bottom+tray_height/2}"
+      size="${tray_width-2*tray_wall} 0.012 ${tray_height}" color="feeder_steel"/>
+  </xacro:macro>
+</robot>

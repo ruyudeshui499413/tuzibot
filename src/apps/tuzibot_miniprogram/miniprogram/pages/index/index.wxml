@@ -1,0 +1,251 @@
+<template name="drive-readouts">
+  <view class="drive-summary">
+    <view>
+      <text class="drive-label">车速</text>
+      <view><text class="drive-number drive-speed">{{speed}}</text><text class="drive-unit">m/s</text></view>
+    </view>
+    <view>
+      <text class="drive-label">电压</text>
+      <view><text class="drive-number">{{power ? power.voltage : '—'}}</text><text class="drive-unit">V</text></view>
+    </view>
+    <view>
+      <text class="drive-label">{{power && power.estimated ? '电量估算' : '电量'}}</text>
+      <text class="drive-number">{{power ? power.percent : '—'}}</text>
+    </view>
+  </view>
+  <view class="drive-wheels">
+    <view>
+      <text class="drive-label">左轮转矩电流</text>
+      <view><text class="drive-number">{{power ? power.left : '—'}}</text><text class="drive-unit">A</text></view>
+      <text class="wheel-speed">{{wheelLeft}} rad/s</text>
+    </view>
+    <view>
+      <text class="drive-label">右轮转矩电流</text>
+      <view><text class="drive-number">{{power ? power.right : '—'}}</text><text class="drive-unit">A</text></view>
+      <text class="wheel-speed">{{wheelRight}} rad/s</text>
+    </view>
+  </view>
+</template>
+
+<view class="page {{tab==='drive' ? 'drive-page' : ''}}">
+  <view class="header">
+    <view class="title">兔车调试</view>
+    <button class="quiet" bindtap="showSettings">{{settings ? '关闭' : '设置'}}</button>
+  </view>
+  <button wx:if="{{tab==='drive'}}" class="drive-link {{bleConnected ? 'quiet' : 'drive-connect'}}"
+    bindtap="toggleBluetooth" loading="{{bleConnecting}}" disabled="{{bleConnecting}}">
+    {{bleConnected ? '蓝牙已连接 · 点击断开' : '连接兔车蓝牙'}}
+  </button>
+  <view wx:if="{{tab!=='drive'}}" class="status {{online ? 'connected' : ''}}">
+    <text>{{label}}</text><text>{{mode}}</text><text>{{age}}</text>
+  </view>
+  <view class="card" wx:if="{{!configured && !settings}}">
+    <view class="section-title">绑定兔车</view>
+    <view class="hint">首次扫描电脑上的绑定码。以后打开小程序会自动连接。</view>
+    <button class="primary" bindtap="scanPairing" loading="{{pairing}}" disabled="{{pairing}}">扫码绑定</button>
+  </view>
+  <view class="card" wx:if="{{settings}}">
+    <view class="section-title">连接设置</view>
+    <button class="quiet" bindtap="scanPairing" disabled="{{pairing}}">扫描绑定码</button>
+    <input placeholder="微信云环境 ID" value="{{draft.env}}" data-key="env" bindinput="editConnection"/>
+    <input placeholder="云托管服务名" value="{{draft.service}}" data-key="service" bindinput="editConnection"/>
+    <input placeholder="操作密钥" password value="{{draft.key}}" data-key="key" bindinput="editConnection"/>
+    <input placeholder="本机联调地址（可选）" value="{{draft.local}}" data-key="local" bindinput="editConnection"/>
+    <button class="primary" bindtap="saveConnection">保存连接</button>
+  </view>
+  <view class="tabs">
+    <view class="{{tab==='drive' ? 'selected' : ''}}" data-tab="drive" bindtap="pickTab">遥控</view>
+    <view class="{{tab==='vision' ? 'selected' : ''}}" data-tab="vision" bindtap="pickTab">视觉</view>
+    <view class="{{tab==='map' ? 'selected' : ''}}" data-tab="map" bindtap="pickTab">地图</view>
+    <view class="{{tab==='records' ? 'selected' : ''}}" data-tab="records" bindtap="pickTab">记录</view>
+  </view>
+  <view class="error" wx:if="{{error}}" role="alert">{{error}}</view>
+  <block wx:if="{{tab==='drive'}}">
+    <view class="card drive-card">
+      <view class="drive-tools">
+        <view class="drive-modes">
+          <button class="{{controlTransport==='cloud' ? 'chosen' : ''}}" bindtap="switchControl" data-transport="cloud">公网</button>
+          <button class="{{controlTransport==='ble' ? 'chosen' : ''}}" bindtap="switchControl" data-transport="ble">蓝牙</button>
+        </view>
+        <text class="drive-label">{{controlTransport==='ble' ? (bleConnected ? bleMode : '蓝牙待连接') : label}}</text>
+      </view>
+      <template wx:if="{{controlTransport==='ble'}}" is="drive-readouts"
+        data="{{power: blePower, speed: bleSpeed, wheelLeft: bleLeft, wheelRight: bleRight}}"/>
+      <template wx:else is="drive-readouts"
+        data="{{power: cloudPower, speed: linear, wheelLeft: left, wheelRight: right}}"/>
+      <view class="drive-tools drive-actions" wx:if="{{controlTransport==='ble' && bleConnected}}">
+        <view class="drive-gears">
+          <block wx:for="{{['0.2','0.5','1.0']}}" wx:key="*this">
+            <button wx:if="{{index<=bleMaxGear}}" class="{{bleGear===index ? 'chosen' : ''}}" disabled="{{!bleReady || motion}}" data-gear="{{index}}" bindtap="chooseGear">{{item}} m/s</button>
+          </block>
+        </view>
+        <button wx:if="{{bleParking}}" class="quiet" bindtap="toggleParking"
+          loading="{{bleChangingParking}}" disabled="{{!bleReady || motion || bleChangingParking}}">
+          {{bleParked ? '解除驻车' : '驻车'}}
+        </button>
+      </view>
+      <view class="drive-caption">
+        <text class="drive-label">按住行驶，松手停止</text>
+        <text wx:if="{{controlTransport==='ble' ? bleAlarm : alarms.length}}" class="badge drive-alarm">车端报警</text>
+        <text wx:else class="badge">{{controlTransport==='ble' && bleParked ? '驻车中' : ((controlTransport==='ble' ? bleReady : ready) ? (motion || '就绪') : '未就绪')}}</text>
+      </view>
+      <view class="dpad {{(controlTransport==='ble' ? (bleReady && !bleParked && !bleChangingParking) : ready) ? '' : 'inactive'}}">
+        <view class="empty"></view>
+        <view class="control" data-direction="forward" catchtouchstart="begin" catchtouchend="finishDrive" catchtouchcancel="release"><text>↑</text>前进</view>
+        <view class="empty"></view>
+        <view class="control" data-direction="left" catchtouchstart="begin" catchtouchend="finishDrive" catchtouchcancel="release"><text>↶</text>左转</view>
+        <button class="stop" bindtap="stopAll">停止</button>
+        <view class="control" data-direction="right" catchtouchstart="begin" catchtouchend="finishDrive" catchtouchcancel="release"><text>↷</text>右转</view>
+        <view class="empty"></view>
+        <view class="control" data-direction="reverse" catchtouchstart="begin" catchtouchend="finishDrive" catchtouchcancel="release"><text>↓</text>后退</view>
+      </view>
+    </view>
+    <view wx:if="{{controlTransport==='ble' && bleAlarm}}" class="error" role="alert">车端有报警，请查看车端日志</view>
+    <block wx:if="{{controlTransport==='cloud'}}">
+      <view class="error" wx:for="{{alarms}}" wx:key="*this" role="alert">{{item}}</view>
+    </block>
+    <view class="card">
+      <button class="quiet drive-details-toggle" bindtap="toggleDriveDetails" disabled="{{!!motion}}">{{driveDetails ? '收起详细数据' : '详细数据 · 里程计 / IMU'}}</button>
+      <block wx:if="{{driveDetails}}">
+        <view class="grid">
+          <view><text>里程计 X / Y（m）</text><text class="reading">{{controlTransport==='ble' ? bleX : x}} / {{controlTransport==='ble' ? bleY : y}}</text></view>
+          <view><text>电池总电流（A）</text><text class="reading">{{(controlTransport==='ble' ? (blePower && blePower.current) : (cloudPower && cloudPower.current)) || '—'}}</text></view>
+        </view>
+        <view class="hint">{{controlTransport==='ble' ? bleMode : mode}}<text wx:if="{{controlTransport==='cloud'}}"> · 数据延迟 {{age}}</text></view>
+        <view class="field-title">IMU</view>
+        <block wx:if="{{controlTransport==='ble' ? bleImu : cloudImu}}">
+          <view class="hint">{{(controlTransport==='ble' ? bleImu.aligned : cloudImu.aligned) ? '车体坐标 X 前、Y 左、Z 上' : '传感器坐标，安装朝向待确认'}}</view>
+          <view wx:for="{{controlTransport==='ble' ? bleImu.rows : cloudImu.rows}}" wx:key="label" wx:for-item="row">
+            <view class="field-title">{{row.label}}</view>
+            <view class="grid imu-grid">
+              <view wx:for="{{row.names}}" wx:key="*this"><text>{{item}}</text><text class="reading">{{row.values[index]}}</text></view>
+            </view>
+          </view>
+        </block>
+        <view class="hint" wx:else>等待 IMU 数据</view>
+      </block>
+    </view>
+  </block>
+  <block wx:if="{{tab==='vision'}}">
+    <view class="card">
+      <view class="section-title">相机抓图</view>
+      <view class="choices">
+        <button class="{{camera==='front' ? 'chosen' : ''}}" data-camera="front" bindtap="selectCamera">前相机</button>
+        <button class="{{camera==='rear' ? 'chosen' : ''}}" data-camera="rear" bindtap="selectCamera">后相机</button>
+        <button class="{{camera==='guide' ? 'chosen' : ''}}" data-camera="guide" bindtap="selectCamera">巡线识别图</button>
+      </view>
+      <image wx:if="{{image && imageCamera===camera}}" class="photo" src="{{image}}" mode="widthFix"/>
+      <view class="photo-empty" wx:else>暂无截图</view>
+      <view class="hint">{{cameras[camera] ? '图像已接入' : '相机未接入或图像超时'}}</view>
+      <button class="primary" disabled="{{!online || busy}}" loading="{{busy}}" bindtap="capture">抓取图片</button>
+    </view>
+  </block>
+  <block wx:if="{{tab==='map'}}">
+    <view class="card">
+      <view class="card-header">
+        <view class="section-title">棚舍地图</view>
+        <button class="quiet" size="mini" bindtap="openMapConfig">{{showConfig ? '收起' : '配置棚舍'}}</button>
+      </view>
+      <view wx:if="{{showConfig}}">
+        <view class="fields">
+          <label>双面笼列<input type="number" value="{{layoutDraft.rows}}" data-key="rows" bindinput="editLayout"/></label>
+          <label>层数<input type="number" value="{{layoutDraft.tiers}}" data-key="tiers" bindinput="editLayout"/></label>
+          <label>每排每层笼位<input type="number" value="{{layoutDraft.bays}}" data-key="bays" bindinput="editLayout"/></label>
+          <label>节距 m<input type="digit" value="{{layoutDraft.pitch}}" data-key="pitch" bindinput="editLayout"/></label>
+          <label>过道 m<input type="digit" value="{{layoutDraft.aisle}}" data-key="aisle" bindinput="editLayout"/></label>
+          <label>笼架宽 m<input type="digit" value="{{layoutDraft.rack_depth}}" data-key="rack_depth" bindinput="editLayout"/></label>
+        </view>
+        <picker range="{{draftAisles}}" value="{{draftAisle}}" bindchange="selectHopperAisle">
+          <view class="map-select"><text>棚头主料仓</text><text>{{draftAisles[draftAisle]}} ▾</text></view>
+        </picker>
+        <view class="choices">
+          <button class="chosen" bindtap="generateMap">生成地图</button>
+          <button bindtap="toggleMapImport">{{showImport ? '收起导入' : '导入地图'}}</button>
+        </view>
+        <view wx:if="{{showImport}}">
+          <textarea class="map-input" placeholder="粘贴桌面规划器导出的地图 JSON" value="{{mapJson}}" maxlength="12000" bindinput="editMapJson"/>
+          <button class="quiet" bindtap="importLayout">使用此地图</button>
+        </view>
+      </view>
+      <view class="map-toolbar">
+        <view class="map-mode">
+          <button size="mini" class="{{selectingStart ? 'chosen' : ''}}" data-which="start" bindtap="selectMapPointMode">点选起点</button>
+          <button size="mini" class="{{!selectingStart ? 'chosen' : ''}}" data-which="goal" bindtap="selectMapPointMode">点选终点</button>
+        </view>
+        <view class="map-zoom">
+          <button size="mini" aria-label="缩小" data-operation="out" bindtap="zoomMap">−</button>
+          <button size="mini" data-operation="reset" bindtap="zoomMap">全图</button>
+          <button size="mini" aria-label="放大" data-operation="in" bindtap="zoomMap">＋</button>
+        </view>
+      </view>
+      <view class="map-edge">棚尾 · {{layout.bays}} 号</view>
+      <canvas id="barnCanvas" canvas-id="barnCanvas" class="barn-map"
+        bindtouchstart="mapTouchStart" catchtouchmove="mapTouchMove"
+        bindtouchend="mapTouchEnd" bindtouchcancel="mapTouchCancel"/>
+      <view class="map-edge">棚头 · 1 号</view>
+      <view class="map-legend">
+        <text><text class="key-standby">待</text> 待机点</text>
+        <text><text class="key-station">料</text> 料仓泊位</text>
+        <text wx:if="{{currentAvailable}}"><text class="key-car">车</text> 当前位置</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">起点与终点</view>
+      <picker range="{{startOptions.names}}" value="{{startKind}}" data-which="start" data-field="kind" bindchange="chooseEndpoint">
+        <view class="map-select"><text>起点</text><text>{{startName}} ▾</text></view>
+      </picker>
+      <view class="endpoint-fields" wx:if="{{startChoice.kind==='cage'}}">
+        <picker range="{{rowOptions}}" value="{{startChoice.row-1}}" data-which="start" data-field="row" bindchange="chooseEndpoint"><view>{{startChoice.row}} 排 ▾</view></picker>
+        <picker range="{{tierOptions}}" value="{{startChoice.tier-1}}" data-which="start" data-field="tier" bindchange="chooseEndpoint"><view>{{startChoice.tier}} 层 ▾</view></picker>
+        <picker range="{{bayOptions}}" value="{{startChoice.bay-1}}" data-which="start" data-field="bay" bindchange="chooseEndpoint"><view>{{startChoice.bay}} 号 ▾</view></picker>
+      </view>
+      <picker wx:if="{{startChoice.kind==='cage'}}" range="{{headings}}" value="{{startChoice.reverse ? 1 : 0}}" data-which="start" data-field="reverse" bindchange="chooseEndpoint">
+        <view class="map-select"><text>车头航向</text><text>{{headings[startChoice.reverse ? 1 : 0]}} ▾</text></view>
+      </picker>
+      <picker wx:if="{{startChoice.kind==='station'}}" range="{{stationNames}}" value="{{startChoice.station}}" data-which="start" data-field="station" bindchange="chooseEndpoint">
+        <view class="map-select"><text>起点料仓</text><text>{{stationNames[startChoice.station]}} ▾</text></view>
+      </picker>
+
+      <picker range="{{goalOptions.names}}" value="{{goalKind}}" data-which="goal" data-field="kind" bindchange="chooseEndpoint">
+        <view class="map-select"><text>终点</text><text>{{goalName}} ▾</text></view>
+      </picker>
+      <view class="endpoint-fields" wx:if="{{goalChoice.kind==='cage'}}">
+        <picker range="{{rowOptions}}" value="{{goalChoice.row-1}}" data-which="goal" data-field="row" bindchange="chooseEndpoint"><view>{{goalChoice.row}} 排 ▾</view></picker>
+        <picker range="{{tierOptions}}" value="{{goalChoice.tier-1}}" data-which="goal" data-field="tier" bindchange="chooseEndpoint"><view>{{goalChoice.tier}} 层 ▾</view></picker>
+        <picker range="{{bayOptions}}" value="{{goalChoice.bay-1}}" data-which="goal" data-field="bay" bindchange="chooseEndpoint"><view>{{goalChoice.bay}} 号 ▾</view></picker>
+      </view>
+      <picker wx:if="{{goalChoice.kind==='station'}}" range="{{stationNames}}" value="{{goalChoice.station}}" data-which="goal" data-field="station" bindchange="chooseEndpoint">
+        <view class="map-select"><text>终点料仓</text><text>{{stationNames[goalChoice.station]}} ▾</text></view>
+      </picker>
+      <button class="primary" bindtap="plan" disabled="{{!online || busy || (startChoice.kind==='current' && !currentAvailable)}}" loading="{{busy}}">预览路线</button>
+      <view class="hint" wx:if="{{!online}}">车端在线后可计算路线</view>
+      <view wx:if="{{route}}" class="route-summary">
+        <text>{{route.label}}</text>
+        <view class="hint">绿线正走 · 紫虚线倒走 · 圆点转向</view>
+      </view>
+      <button size="mini" class="quiet map-details" bindtap="toggleMapDetails">{{showMapDetails ? '收起位置详情' : '位置详情'}}</button>
+      <view wx:if="{{showMapDetails}}" class="location-details">
+        <view>起点　{{startDetail}}</view>
+        <view>当前　{{currentDetail}}</view>
+      </view>
+    </view>
+  </block>
+  <block wx:if="{{tab==='records'}}">
+    <view class="card">
+      <view class="section-title">试验记录</view>
+      <button class="primary" bindtap="saveRecord" disabled="{{!online}}">保存当前试验状态</button>
+      <view class="hint" wx:if="{{!records.length}}">暂无本机记录</view>
+    </view>
+    <view class="card" wx:if="{{recovered.length}}">
+      <view class="section-title">车端断网记录</view>
+      <view class="hint" wx:for="{{recovered}}" wx:key="date">{{item.date}} · {{item.mode}} · {{item.linear}} m/s {{item.fault}}</view>
+    </view>
+    <view class="card" wx:for="{{records}}" wx:key="id">
+      <view class="section-title">{{item.mode}} · {{item.date}}</view>
+      <view class="hint">车速 {{item.linear}} m/s {{item.target}}</view>
+      <view class="error" wx:if="{{item.alarms}}">{{item.alarms}}</view>
+      <image wx:if="{{item.image}}" class="photo" src="{{item.image}}" mode="widthFix"/>
+    </view>
+  </block>
+</view>

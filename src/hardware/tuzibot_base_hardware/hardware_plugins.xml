@@ -1,0 +1,7 @@
+<library path="tuzibot_base_system">
+  <class name="tuzibot_base_hardware/BaseSystem"
+         type="tuzibot::BaseSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>基于 SocketCAN 的 ZLAC8015D 双轮底盘</description>
+  </class>
+</library>

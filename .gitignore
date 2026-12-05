@@ -1,0 +1,7 @@
+/.colcon/
+__pycache__/
+*.py[cod]
+*.private.json
+project.private.config.json
+.env
+.env.*

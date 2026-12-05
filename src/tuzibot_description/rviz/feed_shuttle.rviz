@@ -1,0 +1,60 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.50
+      Cell Size: 0.1
+      Class: rviz_default_plugins/Grid
+      Color: 107; 126; 142
+      Enabled: true
+      Name: Reference Grid (0.1 m)
+      Offset:
+        X: 0
+        Y: 0
+        Z: -0.16
+      Plane: XY
+      Plane Cell Count: 12
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/RobotModel
+      Collision Enabled: false
+      Description Source: Topic
+      Description Topic:
+        Depth: 5
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /tuzibot_shuttle/robot_description
+      Enabled: true
+      Name: Feed Shuttle
+      Value: true
+      Visual Enabled: true
+  Enabled: true
+  Global Options:
+    Background Color: 182; 194; 204
+    Fixed Frame: module_mount
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 0.98
+      Focal Point:
+        X: 0
+        Y: 0.12
+        Z: 0
+      Name: Current View
+      Near Clip Distance: 0.005
+      Pitch: 0.38
+      Target Frame: <Fixed Frame>
+      Yaw: 0.55
+    Saved: ~
+Window Geometry:
+  Height: 650
+  Width: 1120

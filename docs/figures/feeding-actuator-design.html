@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuzibot 喂料执行器设计与选型</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f5ef;
+    --paper: #fffefa;
+    --text: #202d28;
+    --muted: #495b53;
+    --line: #d0dbd1;
+    --accent: #165544;
+    --green: #e6efe5;
+    --amber: #f9eedc;
+    --warn: #773c19;
+    --shadow: 0 12px 34px #193b2710;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 1.2rem; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.72 "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  a { color: var(--accent); text-underline-offset: .22em; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .hero { background: #153c33; color: #fff; }
+  .wrap { width: min(1120px, calc(100% - 42px)); margin: auto; }
+  .hero .wrap { padding: clamp(2.3rem, 5vw, 4.8rem) 0 2.25rem; }
+  .hero .project { margin: 0 0 .6rem; color: #aed9c8; font-size: .9rem; letter-spacing: .075em; }
+  h1, h2, h3 { line-height: 1.25; }
+  h1 { margin: 0; font-size: clamp(2rem, 4.75vw, 4rem); letter-spacing: -.045em; }
+  h2 { margin: 0 0 .9rem; font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -.025em; }
+  h3 { margin: 0 0 .55rem; font-size: 1.05rem; }
+  p { margin: .5rem 0 .85rem; }
+  .hero .lead { max-width: 48em; margin-top: 1rem; color: #e4eee7; font-size: 1.06rem; }
+  .hero nav { display: flex; flex-wrap: wrap; gap: .55rem 1.35rem; margin-top: 1.65rem; }
+  .hero a { color: #d6eee2; }
+  main { padding: 1.75rem 0 2.4rem; }
+  section { margin: 0 0 1.45rem; padding: clamp(1.12rem, 3vw, 2.15rem); background: var(--paper);
+    border: 1px solid var(--line); border-radius: .9rem; box-shadow: var(--shadow); }
+  .intro { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin: 1.05rem 0; }
+  .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { border: 1px solid var(--line); border-radius: .65rem; padding: .9rem 1rem; }
+  .card p { margin: 0; }
+  .axis { margin: 0 0 .25rem; font-size: 1.25rem; color: var(--accent); font-weight: 750; }
+  figure { margin: 1rem 0; }
+  figcaption { margin-top: .55rem; color: var(--muted); font-size: .91rem; }
+  .assembly { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; padding: 1rem; background: var(--green); border-radius: .65rem; }
+  .assembly strong { padding: .4rem .65rem; background: var(--paper); border: 1px solid #b4c5b8; border-radius: .35rem; }
+  .assembly .arrow { color: var(--accent); font-weight: 800; }
+  .assembly .view-line { flex: 1 0 100%; padding-top: .25rem; color: var(--accent); font-size: .95rem; }
+  .mouth-plan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+  .mouth-plan > div { display: flex; align-items: center; gap: .8rem; min-height: 6rem; padding: .65rem;
+    background: #eff3eb; border-radius: .55rem; font-size: .88rem; }
+  .mouth-plan strong { display: block; }
+  .mouth { position: relative; flex: 0 0 7rem; height: 5.8rem; background: #fefff9; border: 3px solid #397362; }
+  .mouth.round { flex-basis: 5.8rem; border-radius: 50%; }
+  .mouth.round::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: #21708a; }
+  .mouth .target { position: absolute; inset: 21% 23%; display: grid; place-items: center; background: #d8ead7;
+    border: 1px dashed #48705c; color: #265948; font-size: .78rem; white-space: nowrap; }
+  .mouth.round .target { inset: 29% auto 29% 10%; width: 31%; border-radius: 50%; }
+  .mouth.round .target + .target { left: 59%; }
+  .callout { margin: 1rem 0; padding: .75rem .95rem; background: var(--green); border-left: 4px solid var(--accent); }
+  .callout.warn { background: var(--amber); border-color: #a15a2c; }
+  .callout p { margin: .15rem 0; }
+  .table-wrap { width: 100%; overflow-x: auto; margin: .8rem 0; }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: .94rem; }
+  caption { text-align: left; color: var(--muted); }
+  th, td { border-bottom: 1px solid var(--line); padding: .65rem .75rem; vertical-align: top; }
+  th { background: var(--green); color: #23493c; }
+  tbody tr:nth-child(even) { background: #f7f8f4; }
+  .parts { min-width: 640px; }
+  .parts th:first-child { width: 15%; }
+  .parts th:nth-child(2) { width: 35%; }
+  .refs { font-size: .88rem; white-space: nowrap; }
+  .note { color: var(--muted); font-size: .91rem; }
+  .equation { display: block; background: #edf2eb; border-radius: .4rem; padding: .6rem .75rem; margin: .55rem 0; font-weight: 650; }
+  ul, ol { margin: .65rem 0; padding-inline-start: 1.5rem; }
+  li + li { margin-top: .45rem; }
+  .flow { display: grid; gap: 1.35rem; margin: 1rem 0; padding: 0; list-style: none; }
+  .flow li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1rem; align-items: start; margin: 0; }
+  .flow .main-node { position: relative; padding: .68rem .86rem; border: 1px solid #9ebcaf; border-radius: .55rem;
+    background: var(--green); line-height: 1.5; }
+  .flow .main-node strong, .flow .branch strong { display: block; }
+  .flow li:not(:last-child) .main-node::after { content: "↓"; position: absolute; color: #21705b; font-weight: 750;
+    left: 50%; bottom: -1.29rem; transform: translateX(-50%); }
+  .flow .branch { position: relative; padding: .56rem .7rem; border-left: 3px solid #a15a2c; background: var(--amber);
+    border-radius: .3rem; color: #5b321c; font-size: .9rem; line-height: 1.5; }
+  .flow .branch::before { content: "→"; position: absolute; left: -.98rem; top: .4rem; font-weight: 750; }
+  .flow .begin, .flow .end { background: #d2e5d6; border-color: #6e9b83; }
+  .source-list { columns: 2; column-gap: 2.3rem; font-size: .92rem; }
+  .source-list li { break-inside: avoid; }
+  footer { color: var(--muted); padding-bottom: 2rem; }
+  @media (max-width: 680px) {
+    .wrap { width: calc(100% - 24px); }
+    .grid, .grid.two, .flow li { grid-template-columns: 1fr; }
+    .flow li { position: relative; gap: .32rem; }
+    .flow li:not(:last-child) .main-node::after { content: none; }
+    .flow li:not(:last-child)::after { content: "↓"; position: absolute; bottom: -1.35rem; left: .65rem; color: var(--accent); }
+    .flow .branch { margin-left: .8rem; }
+    .flow .branch::before { content: none; }
+    .source-list { columns: 1; }
+    .mouth-plan { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body, section, .hero { background: white; color: black; box-shadow: none; }
+    .hero .wrap { padding: 0 0 .5rem; }
+    .hero .lead, .hero .project { color: black; }
+    .hero nav { display: none; }
+    section { padding: .8rem; }
+    .card, tr, .flow li { break-inside: avoid; }
+    .parts { min-width: 0; }
+    a { color: inherit; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="project">Tuzibot · 固定高度喂料执行器 · 样机方案</p>
+    <h1>喂料执行器设计与选型</h1>
+    <p class="lead">每层由架上 RGB 找盒口，末端俯拍 RGB 看盒内。底盘沿过道对位，固定高度的滑台向笼侧伸缩。软管斜接固定弯头，弯头在盒口上方竖直出料。</p>
+    <nav aria-label="文档目录">
+      <a href="#mechanics">机械结构</a><a href="#optics">定位与料位</a>
+      <a href="#selection">部件选型</a><a href="#flow">动作流程图</a>
+      <a href="#validation">验证顺序</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section id="mechanics" aria-labelledby="mechanics-title">
+    <h2 id="mechanics-title">机械结构与行程</h2>
+    <p class="intro">上下层各用一套相同的模块。康发工装的加料口按下层 0.8 m、上层 1.34 m 或 1.36 m，另以 1.6 m 检查上层高位适配。单次关注一个已停车的目标，加料系统只接收执行器的许可和剂量上限。</p>
+    <figure>
+      <div class="assembly" role="img" aria-label="作业侧横梁经固定外伸支架接 Y 滑台，末端弯头的入口斜接软管，出口竖直向下">
+        <strong>作业侧横梁</strong><span class="arrow">→</span>
+        <strong>固定外伸支架</strong><span class="arrow">→</span>
+        <strong>Y 向笼侧伸缩</strong><span class="arrow">→</span>
+        <strong>固定弯头和俯拍相机</strong>
+        <span class="view-line">架上 RGB 从侧上方看盒沿、斜板和立柱，末端 RGB 向下看盒口和料面。</span>
+      </div>
+      <figcaption>软管以 45° 从过道侧向下接入弯头，给接粪板留空间并避免软管折扁。弯头出口竖直向下，安装 Z 高度在停机时手调。</figcaption>
+    </figure>
+    <div class="grid">
+      <div class="card"><div class="axis">沿过道 X</div><h3>底盘修正停车位置</h3><p>按圆筒半口或方盒中央停车。需要重停时，先确认滑台收拢。</p></div>
+      <div class="card"><div class="axis">Y 0–450 mm</div><h3>横向伸到盒口</h3><p>当前模型用一级驱动、三级联动。实物导轨、传动和反馈规格按带载台架定型。</p></div>
+      <div class="card"><div class="axis">标称落差 100 mm</div><h3>按盒型手调安装高度</h3><p>固定支架预留安装调整。作业时根据实际盒沿和接粪板核对固定高度能否通过。</p></div>
+    </div>
+    <p>滑台相对初版下层外移 352 mm、上层外移 252 mm，前端水平杆缩短 30 mm。模型的弯头入口比出口靠过道 40 mm，出口位于落料目标正上方。800 mm 过道内居中水平停车时，样机模型两层均需伸出 410 mm。</p>
+    <p>光学窗需要便于擦拭。棚头转弯和沿笼直行均按收拢后的外伸支架、相机、软管和线缆一起检查净空。拆装和更换笼型后复测标高。</p>
+    <p><strong>刚度的采购校核。</strong>全伸时暂按最外端 2 kg 等效载荷，0.45 m 力臂的静态弯矩约 8.8 N·m。按至少两倍静载作图纸校核起点，另加伸缩梁自重、软管拉力，并用实物测末端下挠和回差。导轨额定载荷、安装方向、末节可动长度和包络尺寸以订货图为准。</p>
+    <div class="callout"><p><strong>控制原则</strong> 允许的末端姿态由实际斜板、立柱、盒沿和已知笼架共同决定。行程提供够得到的范围，扫掠检查决定哪一段可以用。</p></div>
+  </section>
+
+  <section id="optics" aria-labelledby="optics-title">
+    <h2 id="optics-title">怎样找盒口、测余料</h2>
+    <div class="grid two">
+      <div class="card">
+        <h3>架上 RGB · 找盒口和左右对中</h3>
+        <p>固定相机斜看盒沿与斜板下方，配短遮光罩和白光补光。停车后，先把选定的落点对准标定后的竖向基准线，再用盒沿在图像中的位置、大小和方向，加上已知盒型尺寸、安装标高和姿态，估计伸出距离和高度。方盒可用可见角点求位姿，圆筒可用可见圆沿和分料板约束拟合。<a class="refs" href="#ref-camera">［1］</a></p>
+      </div>
+      <div class="card">
+        <h3>末端俯拍 RGB · 料面与补料上限</h3>
+        <p>小型相机固定在滑台末端、与管嘴并排，镜头朝下。用空盒、称重样本和受控补光标定可见料面，检查落料区、分料板和最低溢出边。输出料位档和保守可加量。</p>
+      </div>
+    </div>
+    <h3>末端近距离防撞</h3>
+    <p>先通过架上相机、已知笼架几何和实测安装尺寸核对伸出通路。末端短距红外 ToF 与触边可作为后续防撞补充，需实测对立柱、笼丝、斜板边和歪盒的检出范围。</p>
+    <p>靠近盒口时低速伸出。停机距离由实测测距误差、采样与通信延迟、机械制停距离和安装余量共同确定。点式探头之间有盲区，路径仍按已测笼架和食盒几何预审，前端保留轻触停机。防撞覆盖不足时，对应盒位暂列为无法自动操作。首轮优先试红外 ToF，超声用作备选，需实测其近端盲区和斜板回波。<a class="refs" href="#ref-proximity">［8］</a> <a class="refs" href="#ref-ultrasonic">［9］</a></p>
+    <figure>
+      <div class="mouth-plan" role="img" aria-label="俯视示意。圆筒的分料板两侧各选一个安全区域，方盒在盒沿向内留出边距后选安全区域。">
+        <div><div class="mouth round" aria-hidden="true"><span class="target">左</span><span class="target">右</span></div>
+          <div><strong>圆筒的两个半口</strong>分料板进入障碍模型，两侧各选位置。</div></div>
+        <div><div class="mouth" aria-hidden="true"><span class="target">安全区</span></div>
+          <div><strong>方盒的加料口</strong>四边留出定位误差与颗粒散布空间。</div></div>
+      </div>
+      <figcaption>加料口俯视示意。俯拍相机与管嘴有固定偏置，分别标定相机观测位置和颗粒实际落点。</figcaption>
+    </figure>
+    <div class="table-wrap" role="region" aria-label="不同食盒的落点和料位测量" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">加料口</th><th scope="col">管嘴瞄准哪里</th><th scope="col">余料怎么测</th></tr></thead>
+        <tbody>
+          <tr><td>下层共用圆筒<br>口 Ø175 mm，筒 Ø100 mm</td><td>检测圆口和分料板，计算两个半口的安全区域。典型落点偏离分板约 35–45 mm，需同时通过斜板净空和颗粒散布检查。</td><td>扫两半，分别记录有效读数和可加上限。底部若确认相通，按一个料盒计量。存在独立料路时，两半分别标定和限量。分隔深度及料路是否相通需要拆一只实物确认。</td></tr>
+          <tr><td>上层独立方盒<br>参考 125 × 100 / 145 × 115 mm</td><td>拟合顶部加料口的四边，在内缩后的安全区域选落点。底部吃料槽的宽度只用于识别和避障。</td><td>先看落料区和最低溢出边附近。偏堆、金属反光、半透明壁或遮挡使覆盖不足时，在已核准空间内换一个测点，仍不确定则跳过。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">下层有两笼共用同一物理食盒的记录关系。上位机用唯一食盒 ID 归并任务，并保留半口 ID，防止按两笼重复累计剂量。</p>
+    <h3>用安全余量决定能补多少</h3>
+    <ol>
+      <li>用空盒、多个已知称重量、偏堆和近满状态标定每款料盒，建立<strong>料位档 → 余料区间、保守可加量</strong>的查表关系。在预计落料区和最低溢出边同时有有效观测时才放行。</li>
+      <li>输出<strong>低位 / 中位 / 接近满 / 未知</strong>，能可靠换算时随档位给出余料克数范围。最先判断是否接近满，再比较能安全容纳的新料与任务请求量。</li>
+      <li>按管口标称高出盒沿 100 mm 的姿态检查俯拍有效视野。照明、镜头清晰度和俯拍角度共同决定可见覆盖，安全料位线按实物确定。</li>
+      <li>当任务启用实际补料时，接近上限用小批次。每批停料、等尾料落稳再测。停料后的最大尾料单独称重，投料筒在启用前也须验证实际下料是否通畅。</li>
+    </ol>
+    <span class="equation">本次放行上限 = max(0, min(任务剩余剂量, 已确认可加量 − 停料尾量 − 测量及堆积余量))</span>
+    <p>例如确认可再容纳 180 g、尾料余量 20 g、测量及堆积余量 40 g，则最多放行 120 g。这些数字仅说明计算。绿盒 125 × 100 × 140 mm 的外廓长方体约 1.75 L，以 0.55 kg/L 举例约 0.96 kg，实际有效容量更小，应按盒型限量。</p>
+    <div class="callout warn"><p><strong>圆筒的主要技术风险</strong> 400 mm 高的料筒有狭窄筒壁和分料板。分别检查两半的有效图像覆盖，无法确认料面或溢出边时返回「未知」。台架记录把近满盒误判为可加的次数和正常盒的跳过率。</p></div>
+  </section>
+
+  <section id="selection" aria-labelledby="selection-title">
+    <h2 id="selection-title">技术选型</h2>
+    <p class="intro">以下是首轮台架的采购基线。型号明确的部件可以先用一套验证，末端结构和安全阈值随样品测量定型。</p>
+    <div class="table-wrap" role="region" aria-label="首轮台架选型表" tabindex="0">
+      <table class="parts">
+        <thead><tr><th scope="col">部分</th><th scope="col">首选型号或采购规格</th><th scope="col">集成与验收</th></tr></thead>
+        <tbody>
+          <tr><td>固定相机</td><td><strong>USB UVC 彩色相机</strong>一台／层，先按 1080p、可锁曝光和可调焦采购。</td><td>视场同时覆盖盒沿、分料板和斜板下缘。用标定板核对竖向基准线与管嘴对位关系。角度和补光用实物试装，并测试多路 USB 取流和恢复。</td></tr>
+          <tr><td>末端俯拍</td><td>小型 USB UVC RGB 相机，可锁曝光，可近距离调焦，配可擦光学窗和受控补光。</td><td>以 30 × 30 × 20 mm 相机壳体作模型占位。选型看管嘴附近有效视场、筒内可见范围、防尘和走线。按空盒、偏堆和称重样本验证料位档。</td></tr>
+          <tr><td>前端防撞补充</td><td>窄视场红外 ToF 或触边作为台架候选。<a class="refs" href="#ref-proximity">［8］</a></td><td>量盲区和制停距离，验证斜板、细笼丝、反光和积尘。当前整车 Xacro 画出双 RGB，已有底盘前后 ToF 独立使用。</td></tr>
+          <tr><td>Y 伸缩轴</td><td>电动全拉出导轨与传动机构。Rollon DSS35 型录可作承载和外形对照。<a class="refs" href="#ref-slide">［4］</a></td><td>以 450 mm 有效行程建模，原点、外限位、重复定位和带载挠度单独验收。采购件的收拢长度和支架尺寸一并校核。</td></tr>
+          <tr><td>安装高度</td><td>连接到作业侧横梁的双悬臂固定支架，留手动调高安装位置。</td><td>复核装配后盒口落差、悬臂端下挠和棚头转弯范围。</td></tr>
+          <tr><td>上位计算</td><td><strong>RK3588S 8 GB + OpenCV</strong>。按已知盒型提取盒沿和分隔板，对局部彩色图和短序列做拟合。<a class="refs" href="#ref-rk">［6］</a></td><td>按停车后逐盒运算。每帧保留时间戳与标定版本，使用标定板和末端基准校核相机外参。量产前在实际 ARM64 镜像上测试取流、识别与日志并行运行。</td></tr>
+          <tr><td>下位与联锁</td><td><strong>STM32G0B1 + 隔离 CAN</strong>接上位机。<a class="refs" href="#ref-mcu">［7］</a></td><td>下位读原点、行程限位、编码器和驱动器状态。超时、急停或异常时撤销投料许可，确认 Y 收拢后才开放走行。</td></tr>
+          <tr><td>末端接头</td><td>滑台上的固定小弯头和夹套。45° 入口接软管，出口短直段朝下。</td><td>口径先用 30–35 mm 内径作为台架起点。用最大颗粒和含粉混料测堵塞、实际落点和散布，定型时核对接粪板净空。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout"><p><strong>定位放行</strong> 图像对中后还要确认实际伸出距离、高度以及斜板净空。将可用盒口按定位误差、执行器误差和实测落料半径内缩，检查管嘴、料流及伸缩件扫过的空间。超出实测适配范围的盒位跳过，尤其保留对细笼丝、软管和末端侧边的检查。</p></div>
+  </section>
+
+  <section id="flow" aria-labelledby="flow-title">
+    <h2 id="flow-title">动作流程图</h2>
+    <p class="intro">顺着绿色节点向下执行。棕色节点标注各阶段的异常去向。</p>
+    <figure>
+      <ol class="flow">
+        <li><div class="main-node begin"><strong>收到目标笼位</strong>停车并锁定底盘，核对执行器收拢、传感器与控制器在线。</div><div class="branch"><strong>未停车或自检失败</strong>保持收拢和禁投，回报故障。</div></li>
+        <li><div class="main-node"><strong>拍摄并定位加料口</strong>识别盒沿和分料板，按标定线左右对中，用盒型模板和现场标高估计落点、距离和高度。</div><div class="branch"><strong>盒位不确定、盒口破损或观测不足</strong>在收拢状态复测一次，仍不通过则跳过该盒。</div></li>
+        <li><div class="main-node"><strong>检查固定高度与往返通路</strong>核对车身姿态、盒口高度、接粪板、伸出范围和软管扫掠。</div><div class="branch"><strong>超行程、通路受阻或余量不足</strong>保持收拢。可重停一次，仍无路线则跳过。</div></li>
+        <li><div class="main-node"><strong>伸 Y 并确认到位</strong>底盘保持停车，末端减速。用编码器和俯拍图确认盒口和预计落料区域。</div><div class="branch"><strong>遇阻、反馈失效或底盘移动</strong>立即停料停运动。确认回收通路后回收，否则保持停车和报障。</div></li>
+        <li><div class="main-node"><strong>俯拍料面并计算可加上限</strong>用清晰、覆盖有效的图像估料位档和安全可加量。圆筒按分料格规则复核。</div><div class="branch"><strong>满或未知</strong>满盒记录无需加料。未知可在已核准空间内复测一次，仍未知则跳过。</div></li>
+        <li><div class="main-node"><strong>输出可投许可与剂量上限</strong>确认管口和预计落点后放料。按需分批，每批停料待颗粒落稳后复拍。</div><div class="branch"><strong>中途对位变化、数据过期或通信超时</strong>撤销投料许可，并保留尾料余量。</div></li>
+        <li><div class="main-node end"><strong>回收、确认收拢、记录结果</strong>上报食盒 ID、余料档和上限、实投记录、失败原因及截图。收拢确认后允许走行。</div><div class="branch"><strong>收拢失败</strong>保持停车和禁投。连续同类观测故障，暂停本段作业并提醒检查。</div></li>
+      </ol>
+      <figcaption>正常路径和拒绝路径都在执行器端结束。工作状态同时上报上位机。</figcaption>
+    </figure>
+  </section>
+
+  <section id="validation" aria-labelledby="validation-title">
+    <h2 id="validation-title">先做一层台架，再复制到整车</h2>
+    <div class="table-wrap" role="region" aria-label="验证工况与判据" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">验证</th><th scope="col">做法</th><th scope="col">记录与判断</th></tr></thead>
+        <tbody>
+          <tr><td>实物测绘</td><td>测最紧的下层斜板、共用圆筒分隔深度、两款方盒和最小过道靠边停车间隙。</td><td>给出盒口净尺寸、最低溢出边、前端可通过截面和最大有效伸出。</td></tr>
+          <tr><td>仿真与禁投</td><td>用三种食盒检查偏装、缺盒、立柱挡路和车身倾斜。视觉管线接入后加入遮挡、过曝和帧中断。</td><td>记录最小刚性净空、拟定落点越界、异常时错误放行及跳过比例。软管和颗粒参数以台架实测补齐。</td></tr>
+          <tr><td>双 RGB 台架</td><td>用带斜板的一组实物盒，分别放空、已知重量、中位、偏堆、近满和堵料样本。改变照度，模拟积尘和蛛网。保留盲测样本。</td><td>重点看「近满误放行」与「正常盒跳过」。分别报告下层两半的有效视场和料位分档结果。</td></tr>
+          <tr><td>单执行器带料</td><td>用实物斜板和拟定低速测全行程挠度、收拢失败、失电和尾料。盒内和盒外分别用秤接料。</td><td>最小净空、料面余量、实投与撒料克数、尾量上界和重试时间。严禁碰撞和严重撒料作为验收优先项，少量跳过另计。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">带料台架检查斜接软管的弯曲、固定弯头堵料、竖直出口的落点和撒料，再确定实际停靠位置及允许工况。<a href="../prototype-design.md#验证状态">样机几何检查</a></p>
+  </section>
+
+  <section aria-labelledby="sources-title">
+    <h2 id="sources-title">资料</h2>
+    <ol class="source-list">
+      <li id="ref-camera"><a href="https://docs.opencv.org/4.x/d5/d1f/calib3d_solvePnP.html">OpenCV 单目位姿计算</a></li>
+      <li id="ref-slide" value="4"><a href="https://www.rollon.com/usa/en/family/telescopic-line/full-extension/">Rollon 全拉出系列</a> · <a href="https://rollon.partcommunity.com/3d-cad-models/FileService/CatalogFile/rollon/pdf/telescopic_line_english.pdf?rev=1748949384072">DSS 尺寸型录</a></li>
+      <li id="ref-rk" value="6"><a href="https://t.rock-chips.com/en/wiki/EN/tb-rk3588sd_en/06Hardware%20resource.html">Rockchip RK3588S 官方规格</a></li>
+      <li id="ref-mcu"><a href="https://www.st.com/en/microcontrollers-microprocessors/stm32g0b1cb.html">ST STM32G0B1</a></li>
+      <li id="ref-proximity"><a href="https://www.st.com/resource/en/datasheet/vl53l4cd.pdf">ST VL53L4CD 短距红外 ToF</a></li>
+      <li id="ref-ultrasonic"><a href="https://files.pepperl-fuchs.com/webcat/navi/productInfo/doct/tdoct3557a_eng.pdf?v=20231211180838">Pepperl+Fuchs 超声测距安装与回波说明</a></li>
+    </ol>
+    <p><a href="../requirements.md#首台样机目标">项目需求</a> · <a href="../prototype-design.md#康发-24-位验证笼组与食盒模型">食盒尺寸和安装参考</a> · <a href="../../communication/images/微信图片_20261121063628_39_2.jpg">分隔筒照片</a> · <a href="../../communication/images/微信图片_20261121063625_37_2.jpg">绿盒尺寸</a> · <a href="../../communication/images/微信图片_20261121063624_36_2.jpg">白盒尺寸</a></p>
+  </section>
+</main>
+<footer class="wrap">Tuzibot · 喂料执行器方案评审稿</footer>
+</body>
+</html>

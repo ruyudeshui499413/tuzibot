@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="auger_body" params="id x side">
+    <xacro:model_box id="${id}_inlet" xyz="${x} 0 0.018" size="0.077 0.086 0.036" material="buffer"/>
+    <xacro:model_cylinder id="${id}_screw_tube" xyz="${x} 0 0" radius="0.028" length="0.187" rpy="${pi/2} 0 0" material="steel"/>
+    <xacro:model_box id="${id}_motor" xyz="${x} ${-side*0.110} 0" size="0.055 0.040 0.054" material="frame"/>
+    <xacro:model_cylinder id="${id}_hose_coupler" xyz="${x} ${side*0.078} -0.028" radius="0.028" length="0.028" material="gate"/>
+  </xacro:macro>
+
+  <xacro:macro name="metering" params="parent xyz side lower_drop upper_drop">
+    <link name="metering_augers">
+      <xacro:auger_body id="low" x="-0.13" side="${side}"/>
+      <xacro:auger_body id="high" x="0.08" side="${side}"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="metering_augers" xyz="${xyz}"/>
+    <link name="parked_feed_hoses">
+      <!-- 下层软管绕到上层匣与横移导轨的 X 外侧，到下层装料位前再折回。 -->
+      <xacro:tube_segment id="low_run_a" a="${[-0.105,side*0.078,-0.042]}" b="${[-0.236,side*0.080,-0.194]}" radius="0.022" material="hose"/>
+      <xacro:tube_segment id="low_run_b" a="${[-0.236,side*0.080,-0.194]}" b="${[-0.236,side*0.080,lower_drop+0.24]}" radius="0.022" material="hose"/>
+      <xacro:tube_segment id="low_run_c" a="${[-0.236,side*0.080,lower_drop+0.24]}" b="${[-0.10,side*0.12,lower_drop+0.062]}" radius="0.022" material="hose"/>
+      <xacro:tube_segment id="low_fill_tip" a="${[-0.10,side*0.12,lower_drop+0.062]}" b="${[-0.10,side*0.12,lower_drop]}" radius="0.025" material="hose"/>
+      <xacro:tube_segment id="high_run" a="${[0.105,side*0.078,-0.042]}" b="${[0.105,side*0.12,upper_drop]}" radius="0.025" material="hose"/>
+    </link>
+    <xacro:fixed_mount parent="${parent}" child="parked_feed_hoses" xyz="0 0 ${float(xyz.split()[2])}"/>
+  </xacro:macro>
+</robot>

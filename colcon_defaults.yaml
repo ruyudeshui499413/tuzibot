@@ -1,0 +1,15 @@
+"":
+  log-base: .colcon/log
+build:
+  base-paths: [src]
+  build-base: .colcon/build
+  install-base: .colcon/install
+  symlink-install: true
+list:
+  base-paths: [src]
+test:
+  base-paths: [src]
+  build-base: .colcon/build
+  install-base: .colcon/install
+test-result:
+  test-result-base: .colcon/build

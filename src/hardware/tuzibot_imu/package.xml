@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>tuzibot_imu</name>
+  <version>0.1.0</version>
+  <description>兔车串口 IMU 采集与安装方向变换。</description>
+  <maintainer email="tuzibot@example.com">Tuzibot maintainers</maintainer>
+  <license>UNLICENSED</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf_transformations</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>
