@@ -46,6 +46,7 @@ public:
   Zlac8015d(CanTransport & transport, uint8_t node_id);
   WheelFeedback feedback();
   WheelFeedback active_feedback();
+  bool ready_for_activation();
   DrivePower power();
   WheelPdoConfiguration pdo_configuration();
   void configure_pdo(const WheelPdoConfiguration & settings);

@@ -3,14 +3,16 @@
 
 import argparse
 import json
+from pathlib import Path
 import signal
 import socket
 from statistics import median
 from struct import Struct
-from subprocess import PIPE, STDOUT, Popen, TimeoutExpired, check_output
+from subprocess import PIPE, STDOUT, Popen, TimeoutExpired, check_output, run
 from threading import Event, Thread
 from time import monotonic
 
+from ament_index_python.packages import get_package_prefix
 from controller_manager_msgs.srv import (
     ListControllers, ListHardwareComponents, SetHardwareComponentState, SwitchController,
 )
@@ -213,6 +215,22 @@ def check(node, drive, fast_profile, use_pdo):
     [component] = [item for item in components if item.name == COMPONENT]
     assert component.state.label == 'inactive' and not drive.writes
     print('实车插件成功加载为 inactive，初始阶段无驱动器写入', flush=True)
+
+    check_drive = Path(get_package_prefix('tuzibot_base_hardware')) / 'lib/tuzibot_base_hardware/check_drive'
+
+    def drive_ready():
+        return run([check_drive, INTERFACE, str(NODE_ID)], timeout=1, check=False).returncode == 0
+
+    assert drive_ready(), '双轮零速时只读检查失败'
+    drive.coasting_until = monotonic() + .3
+    assert not drive_ready(), '只读检查接受了轮速非零'
+    drive.coasting_until = 0
+    drive.fault = 0x200
+    assert not drive_ready(), '只读检查接受了驱动器报警'
+    drive.fault = 0
+    assert not drive.writes, '使能前的只读检查写入了驱动器'
+    print('使能预检在虚拟 CAN 下只读，拒绝非零轮速和驱动器报警', flush=True)
+
     assert hardware_state('active').ok
     assert drive.registers[(0x200f, 0)] == (0 if use_pdo else 1)
     if use_pdo:

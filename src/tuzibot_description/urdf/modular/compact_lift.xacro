@@ -2,7 +2,7 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:macro name="compact_lift" params="parent xyz lift_delta side">
     <link name="front_linear_module_50">
-      <xacro:commercial_belt_axis width="0.050" extra_lift="${lift_delta}" show_foot="false" motor_side="${side}"/>
+      <xacro:commercial_belt_axis width="0.050" extra_lift="${lift_delta}" motor_side="${side}"/>
       <!-- 顶部固定压点由料斗侧门短臂经过，软接舌留在缓存仓入口。 -->
       <xacro:model_box id="gate_stop_mount" xyz="0.096 ${side*0.113} ${1.935+lift_delta}"
         size="0.134 0.026 0.018" material="frame"/>

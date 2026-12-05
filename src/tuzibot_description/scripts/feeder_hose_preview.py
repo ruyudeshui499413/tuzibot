@@ -10,16 +10,12 @@ from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
 
-def hose_points(start, end, nozzle_up=None):
-    """Sample the centreline, with a descending curve on the compact prototype."""
-    if nozzle_up is not None:
-        dx, dy, dz = (b - a for a, b in zip(start, end))
-        handle_in = (start[0] + 0.15 * dx, start[1] + 0.22 * dy, start[2] + 0.46 * dz)
-        handle_length = min(0.120, max(0.0, -0.45 * dz))
-        handle_out = tuple(axis + handle_length * up for axis, up in zip(end, nozzle_up))
-    else:
-        handle_in = (start[0], start[1], start[2] - 0.19)
-        handle_out = (end[0], end[1], end[2] + 0.17)
+def hose_points(start, end, nozzle_up):
+    """沿固定入口与斜接弯头之间的曲线取样。"""
+    dx, dy, dz = (b - a for a, b in zip(start, end))
+    handle_in = (start[0] + 0.15 * dx, start[1] + 0.22 * dy, start[2] + 0.46 * dz)
+    handle_length = min(0.120, max(0.0, -0.45 * dz))
+    handle_out = tuple(axis + handle_length * up for axis, up in zip(end, nozzle_up))
     for index in range(33):
         t = index / 32
         u = 1 - t
@@ -30,11 +26,10 @@ def hose_points(start, end, nozzle_up=None):
 class HosePreview(Node):
     def __init__(self):
         super().__init__('hose_preview')
-        self.reference = self.declare_parameter('reference_frame', 'demo_origin').value
-        inlet_frames = self.declare_parameter('inlet_frames', ['hose_inlet']).value
-        nozzle_frames = self.declare_parameter('nozzle_frames', ['hose_nozzle']).value
-        self.diameter = self.declare_parameter('outer_diameter', 0.031).value
-        self.compact = self.declare_parameter('compact_curve', False).value
+        self.reference = self.declare_parameter('reference_frame', 'base_link').value
+        inlet_frames = self.declare_parameter('inlet_frames', ['lower_hose_inlet', 'upper_hose_inlet']).value
+        nozzle_frames = self.declare_parameter('nozzle_frames', ['lower_hose_nozzle', 'upper_hose_nozzle']).value
+        self.diameter = self.declare_parameter('outer_diameter', 0.042).value
         if not inlet_frames or len(inlet_frames) != len(nozzle_frames):
             raise ValueError('供料管的入口和管嘴坐标系应当逐一对应')
         self.hoses = tuple(zip(inlet_frames, nozzle_frames))
@@ -64,10 +59,8 @@ class HosePreview(Node):
             marker.pose.orientation.w = 1.0
             marker.scale.x = self.diameter
             marker.color.r, marker.color.g, marker.color.b, marker.color.a = 0.08, 0.67, 0.50, 1.0
-            nozzle_up = None
-            if self.compact:
-                x, y, z, w = rotation.x, rotation.y, rotation.z, rotation.w
-                nozzle_up = (2*(x*z+y*w), 2*(y*z-x*w), 1-2*(x*x+y*y))
+            x, y, z, w = rotation.x, rotation.y, rotation.z, rotation.w
+            nozzle_up = (2*(x*z+y*w), 2*(y*z-x*w), 1-2*(x*x+y*y))
             marker.points = [Point(x=x, y=y, z=z) for x, y, z in hose_points(start, end, nozzle_up)]
             markers.append(marker)
         if markers:

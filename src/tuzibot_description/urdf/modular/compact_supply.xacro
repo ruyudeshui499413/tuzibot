@@ -56,6 +56,13 @@
     <xacro:fixed_mount parent="${parent}" child="buffer_hopper" xyz="0.055 ${side*0.0475} ${upper+0.310}"/>
   </xacro:macro>
 
+  <xacro:macro name="auger_body" params="id x side">
+    <xacro:model_box id="${id}_inlet" xyz="${x} 0 0.018" size="0.077 0.086 0.036" material="buffer"/>
+    <xacro:model_cylinder id="${id}_screw_tube" xyz="${x} 0 0" radius="0.028" length="0.187" rpy="${pi/2} 0 0" material="steel"/>
+    <xacro:model_box id="${id}_motor" xyz="${x} ${-side*0.110} 0" size="0.055 0.040 0.054" material="frame"/>
+    <xacro:model_cylinder id="${id}_hose_coupler" xyz="${x} ${side*0.078} -0.028" radius="0.028" length="0.028" material="gate"/>
+  </xacro:macro>
+
   <xacro:macro name="compact_metering" params="parent side upper lower_inlet_z upper_inlet_z">
     <xacro:property name="feed_auger_z" value="${upper+0.283}"/>
     <xacro:property name="coupler_y" value="${side*0.1255}"/>

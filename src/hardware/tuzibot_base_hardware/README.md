@@ -36,7 +36,7 @@ ros2 launch tuzibot_base_hardware base_control.launch.py use_mock_hardware:=fals
 
 `driver_acceleration_ms` 和 `driver_deceleration_ms` 默认传入 `0`，`driver_speed_kp`、`driver_speed_ki` 和 `driver_speed_smoothing` 默认传入 `keep`。台架诊断可显式覆盖对应对象 `6083`、`6084`、`201D`、`201E` 和 `2018`。插件使能前逐轴写入并读回，停用确认后恢复进入本次会话前的值。
 
-启停与转向先在[差速控制器配置](config/controllers.yaml)中调试。线加速度和减速度上限均为 0.60 m/s²，角加速度和减速度上限均为 1.50 rad/s²。
+启停与转向在[差速控制器配置](config/controllers.yaml)中调试。线加减速度和加加速度上限分别为 0.60 m/s² 和 6 m/s³，角加减速度和加加速度上限分别为 1.50 rad/s² 和 15 rad/s³。
 
 实车启动进入 `inactive`。两轮架空并固定轮轴后，依次激活硬件组件和差速控制器。停止时先停用差速控制器，再停用硬件。
 
@@ -52,7 +52,7 @@ ros2 control set_hardware_component_state TuzibotBase inactive
 - 工作线程独占驱动器通讯，正常控制用 100 Hz PDO，参数和诊断用 SDO。独立台架诊断与实车控制分时使用。
 - 车体速度指令超时 250 ms 后，差速控制器以零为目标，按减速度限值收速。CAN 传输中断后发布 `/tuzibot/base/can_ready` 为假，每隔约 0.5 秒按接口名重新打开 SocketCAN。恢复后先清控制字和目标速度，确认停用、两轮零速、急停与报警状态，再恢复已激活组件的使能。重建编码器基准以避免断线期间的读数跳变。控制器先给出零指令，随后才接受新运动指令。
 - 驱动器报警、实体急停和控制循环超时进入故障停用。驱动器掉线保护在激活前校验，实体停机行为需按装车工况实测。本包运行期间不写 EEPROM。
-- 现阶段保留 [原右轮只读诊断入口](../tuzibot_base/README.md)，用于通电检查和独立台架排查。
+- 整车调试在底盘停用期间调用 `check_drive`，通过同一套 ZLAC8015D 驱动确认两轮零速和报警状态。检查只发读请求，使能仍由硬件生命周期执行。
 
 ## 验证
 

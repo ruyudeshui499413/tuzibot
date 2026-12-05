@@ -5,11 +5,11 @@ from math import cos, pi, radians, sin, sqrt, tan
 
 import numpy as np
 
-from check_feeder_access import (
-    DROP_RADIUS, Robot, Scene, Solid, barn_solids, description_directory, frame, load_barn, load_xacro,
+from geometry_checks import (
+    Robot, Scene, Solid, barn_solids, description_directory, frame, load_barn, load_xacro, placed,
 )
-from check_modular_fit import placed
 
+DROP_RADIUS = 0.008
 CASTERS = ('front_left', 'front_right', 'rear_left', 'rear_right')
 
 
@@ -119,7 +119,7 @@ def check_nozzle(urdf, barn, side, tier, compartment='b'):
         rim = near.bounds[1][2]
         target_x, target_y = bottom.centre[:2]
 
-    robot = Robot(urdf, 'base_link', (0, 0, 0))
+    robot = Robot(urdf)
     assert f'{tier}_height_joint' not in robot.joints
     stowed = robot.poses({})
     if tier == 'lower':
@@ -246,10 +246,10 @@ def check_cage_envelope(barn, fixture):
 def main():
     description = description_directory()
     check_floor_guides(description)
-    barn = barn_solids(description, 0.8, feeder_layout='current')
-    white_barn = barn_solids(description, 0.8, feeder_layout='current', upper_feeder='white')
+    barn = barn_solids(description, 0.8)
+    white_barn = barn_solids(description, 0.8, upper_feeder='white')
     source = description / 'urdf/modular_feeder.urdf.xacro'
-    fixture = Robot(load_xacro(source, {'view': 'cage'}), 'base_link', (0, 0, 0))
+    fixture = Robot(load_xacro(source, {'view': 'cage'}))
     check_cage_envelope(barn, fixture)
     for row in range(1, 4):
         parts = {s.name: s for s in barn if s.owner == f'cage_row_{row}'}
@@ -262,7 +262,7 @@ def main():
                 check_tube_partition(parts, name.removesuffix('_pan_bottom_collision'))
     for side, sign in (('left', 1), ('right', -1)):
         urdf = load_xacro(source, {'feed_side': side})
-        robot = Robot(urdf, 'base_link', (0, 0, 0))
+        robot = Robot(urdf)
         check_floor_cameras(robot)
         bounds = np.array([s.bounds for s in robot.fixed if s.owner == 'welded_chassis'])
         assert np.allclose(bounds[:, 0, :2].min(axis=0), [-0.475, -0.280])

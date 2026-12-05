@@ -1,4 +1,5 @@
 /.colcon/
+/tests/results/raw/
 __pycache__/
 *.py[cod]
 *.private.json

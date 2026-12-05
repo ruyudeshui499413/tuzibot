@@ -25,7 +25,12 @@ ament_target_dependencies(tuzibot_base_system
 target_link_libraries(tuzibot_base_system zlac8015d_driver)
 pluginlib_export_plugin_description_file(hardware_interface hardware_plugins.xml)
 
+add_executable(check_drive src/check_drive.cpp)
+target_compile_options(check_drive PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(check_drive zlac8015d_driver)
+
 install(TARGETS tuzibot_base_system LIBRARY DESTINATION lib)
+install(TARGETS check_drive RUNTIME DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY launch config urdf DESTINATION share/${PROJECT_NAME}
   PATTERN "__pycache__" EXCLUDE)
 

@@ -4,7 +4,6 @@
   <xacro:arg name="far_end_clearance" default="0.0"/>
   <xacro:arg name="row_count" default="3"/>
   <xacro:arg name="bay_count" default="auto"/>
-  <xacro:arg name="feeder_layout" default="current"/>
   <xacro:arg name="upper_feeder" default="green"/>
   <xacro:arg name="lower_rim_z" default="auto"/>
   <xacro:arg name="upper_rim_z" default="auto"/>
@@ -14,17 +13,14 @@
   <!-- 概念尺寸，单位为米。行进方向沿 X，中间一条过道以 Y=0 为中心。 -->
   <xacro:property name="aisle" value="${float('$(arg aisle_width)')}"/>
   <xacro:property name="rows" value="${int('$(arg row_count)')}"/>
-  <xacro:property name="current_feeders" value="${'$(arg feeder_layout)' == 'current'}"/>
-  <xacro:property name="bays" value="${(euro_bays if current_feeders else 9) if '$(arg bay_count)' == 'auto' else int('$(arg bay_count)')}"/>
-  <xacro:property name="bay_pitch" value="${euro_pitch if current_feeders else 0.90}"/>
-  <xacro:property name="row_depth" value="0.88"/>
-  <xacro:property name="feeder_protrusion" value="0.20"/>
-  <xacro:property name="row_pitch" value="${aisle + (2*euro_half_width if current_feeders else row_depth + 2*feeder_protrusion)}"/>
-  <xacro:property name="first_bay_x" value="${-(bays-1)*euro_pitch/2 if current_feeders else -2*bay_pitch}"/>
+  <xacro:property name="bays" value="${euro_bays if '$(arg bay_count)' == 'auto' else int('$(arg bay_count)')}"/>
+  <xacro:property name="bay_pitch" value="${euro_pitch}"/>
+  <xacro:property name="row_pitch" value="${aisle + 2*euro_half_width}"/>
+  <xacro:property name="first_bay_x" value="${-(bays-1)*euro_pitch/2}"/>
   <xacro:property name="rack_length" value="${bays * bay_pitch}"/>
   <xacro:property name="rack_x" value="${first_bay_x + (bays - 1) * bay_pitch / 2}"/>
-  <xacro:property name="cage_start" value="${rack_x - rack_length / 2 - (euro_end_margin if current_feeders else 0)}"/>
-  <xacro:property name="end_x" value="${rack_x + rack_length / 2 + (euro_end_margin if current_feeders else 0) + 0.08}"/>
+  <xacro:property name="cage_start" value="${rack_x - rack_length / 2 - euro_end_margin}"/>
+  <xacro:property name="end_x" value="${rack_x + rack_length / 2 + euro_end_margin + 0.08}"/>
   <xacro:property name="entrance_x" value="${cage_start - 2.78}"/>
   <xacro:property name="cross_aisle_x" value="${cage_start - 0.78}"/>
   <xacro:property name="left_wall_y" value="${row_pitch + aisle / 2}"/>
@@ -35,30 +31,14 @@
   <xacro:property name="barn_length" value="${shell_end_x - entrance_x}"/>
   <xacro:property name="barn_width" value="${left_wall_y - right_wall_y}"/>
   <!-- 康发圆筒口默认由笼底和筒高推导。 -->
-  <xacro:property name="lower_rim_z" value="${(euro_lower_rim if current_feeders else 1.0) if '$(arg lower_rim_z)' == 'auto' else float('$(arg lower_rim_z)')}"/>
+  <xacro:property name="lower_rim_z" value="${euro_lower_rim if '$(arg lower_rim_z)' == 'auto' else float('$(arg lower_rim_z)')}"/>
   <xacro:property name="euro_upper_rim" value="${1.360 if '$(arg upper_feeder)' == 'white' else 1.340}"/>
-  <xacro:property name="upper_rim_z" value="${(euro_upper_rim if current_feeders else 1.6) if '$(arg upper_rim_z)' == 'auto' else float('$(arg upper_rim_z)')}"/>
-  <xacro:property name="lower_floor_z" value="${lower_rim_z - 0.335}"/>
-  <xacro:property name="upper_floor_z" value="${upper_rim_z - 0.29}"/>
-  <xacro:property name="lower_recess" value="0.14"/>
-  <xacro:property name="face_front" value="${row_depth / 2 + feeder_protrusion}"/>
-  <xacro:property name="rack_top" value="${upper_rim_z + 0.27}"/>
-  <xacro:property name="channel_half_width" value="0.085"/>
-  <xacro:property name="lower_floor_edge" value="${face_front - 0.037}"/>
-  <xacro:property name="shield_outer_y" value="${face_front - 0.04}"/>
-  <xacro:property name="shield_outer_z" value="${upper_floor_z - 0.025}"/>
-  <xacro:property name="shield_inner_z" value="${lower_rim_z - 0.095}"/>
-  <xacro:property name="shield_run" value="${shield_outer_y - channel_half_width}"/>
-  <xacro:property name="shield_rise" value="${shield_outer_z - shield_inner_z}"/>
-  <xacro:property name="shield_roll" value="${atan2(shield_rise, shield_run)}"/>
+  <xacro:property name="upper_rim_z" value="${euro_upper_rim if '$(arg upper_rim_z)' == 'auto' else float('$(arg upper_rim_z)')}"/>
   <xacro:property name="view_scale" value="${max(barn_length / 12, barn_width / 8.6)}"/>
 
   <xacro:property name="steel" value="0.24 0.34 0.37"/>
-  <xacro:property name="rail" value="0.37 0.47 0.49"/>
   <xacro:property name="tray" value="0.63 0.70 0.67"/>
-  <xacro:property name="white" value="0.87 0.87 0.80"/>
   <xacro:property name="green" value="0.22 0.52 0.37"/>
-  <xacro:property name="clear" value="0.45 0.72 0.79"/>
   <xacro:property name="guide" value="0.79 0.47 0.14"/>
   <xacro:property name="guide_yellow" value="0.96 0.70 0.04"/>
   <xacro:property name="guide_blue" value="0.08 0.40 0.90"/>
@@ -110,126 +90,10 @@
     <xacro:cylinder id="${id}" xyz="${xyz}" radius="${radius}" length="${height}" rgb="${feeder_colors[color]}"/>
   </xacro:macro>
 
-  <!-- 盒底和盒壁独立建模，保留真实开口和近侧边缘。 -->
-  <xacro:macro name="rect_feeder" params="id x y top width depth height rgb transparency:=0">
-    <xacro:property name="wall" value="0.014"/>
-    <xacro:property name="wall_z" value="${top - height / 2}"/>
-    <xacro:box id="${id}_bottom" xyz="${x} ${y} ${top - height + wall / 2}" size="${width} ${depth} ${wall}" rgb="${rgb}" transparency="${transparency}"/>
-    <xacro:box id="${id}_wall_a" xyz="${x} ${y - (depth - wall) / 2} ${wall_z}" size="${width} ${wall} ${height}" rgb="${rgb}" transparency="${transparency}"/>
-    <xacro:box id="${id}_wall_b" xyz="${x} ${y + (depth - wall) / 2} ${wall_z}" size="${width} ${wall} ${height}" rgb="${rgb}" transparency="${transparency}"/>
-    <xacro:box id="${id}_end_a" xyz="${x - (width - wall) / 2} ${y} ${wall_z}" size="${wall} ${depth - 2 * wall} ${height}" rgb="${rgb}" transparency="${transparency}"/>
-    <xacro:box id="${id}_end_b" xyz="${x + (width - wall) / 2} ${y} ${wall_z}" size="${wall} ${depth - 2 * wall} ${height}" rgb="${rgb}" transparency="${transparency}"/>
-  </xacro:macro>
-
-  <xacro:macro name="mesh_bars" params="id x y z length roll index">
-    <xacro:box id="${id}_wire_${index}" xyz="${x + (index - 4) * 0.089} ${y} ${z}"
-               size="0.006 0.006 ${length}" rgb="${rail}" roll="${roll}"/>
-    <xacro:if value="${index &lt; 8}">
-      <xacro:mesh_bars id="${id}" x="${x}" y="${y}" z="${z}" length="${length}" roll="${roll}" index="${index + 1}"/>
-    </xacro:if>
-  </xacro:macro>
-
-  <xacro:macro name="upper_face" params="id x side">
-    <xacro:property name="face_y" value="${side * row_depth / 2}"/>
-    <xacro:property name="mesh_bottom" value="${upper_floor_z + 0.02}"/>
-    <xacro:property name="mesh_top" value="${rack_top - 0.024}"/>
-    <xacro:box id="${id}_header" xyz="${x} ${face_y} ${rack_top - 0.012}" size="${bay_pitch - 0.025} 0.026 0.024" rgb="${steel}"/>
-    <xacro:box id="${id}_crossbar" xyz="${x} ${face_y} ${upper_rim_z - 0.05}" size="${bay_pitch - 0.025} 0.022 0.018" rgb="${rail}"/>
-    <xacro:mesh_bars id="${id}" x="${x}" y="${face_y}" z="${(mesh_bottom + mesh_top) / 2}"
-                     length="${mesh_top - mesh_bottom}" roll="0" index="0"/>
-    <xacro:rect_feeder id="${id}_white_box" x="${x}" y="${side * (face_front - 0.24 / 2)}"
-                       top="${upper_rim_z}" width="0.30" depth="0.24" height="0.13" rgb="${white}"/>
-  </xacro:macro>
-
-  <!-- 端面照片中的斜导板向中央通道下倾。下层导嘴从两侧板下开口进入。 -->
-  <xacro:macro name="lower_face" params="id x side">
-    <xacro:property name="mesh_bottom_y" value="${face_front - 0.034}"/>
-    <xacro:property name="mesh_top_y" value="${face_front - lower_recess}"/>
-    <xacro:property name="mesh_bottom_z" value="${lower_floor_z + 0.015}"/>
-    <xacro:property name="mesh_top_z" value="${lower_rim_z - 0.032}"/>
-    <xacro:property name="mesh_dy" value="${mesh_bottom_y - mesh_top_y}"/>
-    <xacro:property name="mesh_dz" value="${mesh_top_z - mesh_bottom_z}"/>
-    <xacro:property name="slot_post_y" value="${face_front - 0.065}"/>
-    <xacro:property name="slot_post_top" value="${shield_outer_z - (shield_outer_y - slot_post_y) * shield_rise / shield_run}"/>
-    <xacro:box id="${id}_shield" xyz="${x} ${side * (channel_half_width + shield_outer_y) / 2} ${(shield_inner_z + shield_outer_z) / 2}"
-               size="${bay_pitch - 0.035} ${sqrt(shield_run**2 + shield_rise**2)} 0.014" rgb="${tray}" roll="${side * shield_roll}"/>
-    <xacro:box id="${id}_sill" xyz="${x} ${side * mesh_bottom_y} ${mesh_bottom_z}"
-               size="${bay_pitch - 0.025} 0.023 0.027" rgb="${steel}"/>
-    <xacro:box id="${id}_undertray_fascia" xyz="${x} ${side * (mesh_bottom_y - 0.01)} ${mesh_bottom_z - 0.052}"
-               size="${bay_pitch - 0.025} 0.018 0.092" rgb="${steel}"/>
-    <xacro:box id="${id}_mesh_top_rail" xyz="${x} ${side * mesh_top_y} ${mesh_top_z}"
-               size="${bay_pitch - 0.025} 0.016 0.016" rgb="${rail}"/>
-    <xacro:box id="${id}_mesh_middle_rail" xyz="${x} ${side * (mesh_top_y + mesh_bottom_y) / 2} ${(mesh_top_z + mesh_bottom_z) / 2}"
-               size="${bay_pitch - 0.025} 0.008 0.008" rgb="${rail}"/>
-    <xacro:mesh_bars id="${id}" x="${x}" y="${side * (mesh_top_y + mesh_bottom_y) / 2}"
-                     z="${(mesh_top_z + mesh_bottom_z) / 2}" length="${sqrt(mesh_dy * mesh_dy + mesh_dz * mesh_dz)}"
-                     roll="${side * atan2(mesh_dy, mesh_dz)}" index="0"/>
-    <xacro:box id="${id}_slot_left_post" xyz="${x + 0.192} ${side * slot_post_y} ${(mesh_top_z + slot_post_top) / 2}"
-               size="0.022 0.023 ${slot_post_top - mesh_top_z}" rgb="${rail}"/>
-    <xacro:box id="${id}_slot_right_post" xyz="${x - 0.192} ${side * slot_post_y} ${(mesh_top_z + slot_post_top) / 2}"
-               size="0.022 0.023 ${slot_post_top - mesh_top_z}" rgb="${rail}"/>
-    <xacro:rect_feeder id="${id}_clear_rect" x="${x}" y="${side * (face_front - lower_recess - 0.225 / 2)}"
-                       top="${lower_rim_z}" width="0.31" depth="0.225" height="0.125" rgb="${clear}" transparency="0.46"/>
-  </xacro:macro>
-
-  <xacro:macro name="stand" params="id x side">
-    <xacro:property name="y" value="${side * (face_front - 0.09)}"/>
-    <xacro:box id="${id}" xyz="${x} ${y} ${rack_top / 2}"
-               size="0.048 0.048 ${rack_top}" rgb="${steel}"/>
-    <xacro:box id="${id}_foot" xyz="${x} ${y} 0.009" size="0.09 0.09 0.018" rgb="${rubber}"/>
-  </xacro:macro>
-
-  <xacro:macro name="cage_wings" params="id side">
-    <xacro:box id="${id}_lower_floor" xyz="${rack_x} ${side * (channel_half_width + lower_floor_edge) / 2} ${lower_floor_z}"
-               size="${rack_length} ${lower_floor_edge - channel_half_width} 0.029" rgb="${green}"/>
-    <xacro:box id="${id}_upper_floor" xyz="${rack_x} ${side * (channel_half_width + row_depth / 2) / 2} ${upper_floor_z}"
-               size="${rack_length} ${row_depth / 2 - channel_half_width} 0.040" rgb="${green}"/>
-    <xacro:box id="${id}_lower_inner_mesh" xyz="${rack_x} ${side * (channel_half_width + 0.008)} ${(lower_floor_z + shield_inner_z) / 2}"
-               size="${rack_length} 0.016 ${shield_inner_z - lower_floor_z}" rgb="${rail}" transparency="0.72"/>
-    <xacro:box id="${id}_upper_inner_mesh" xyz="${rack_x} ${side * (channel_half_width + 0.008)} ${(upper_floor_z + rack_top) / 2}"
-               size="${rack_length} 0.016 ${rack_top - upper_floor_z}" rgb="${rail}" transparency="0.72"/>
-  </xacro:macro>
-
-  <xacro:macro name="module_end_side" params="id x side">
-    <xacro:property name="upper_leg_y" value="${side * row_depth / 2}"/>
-    <xacro:property name="outer_leg_y" value="${side * lower_floor_edge}"/>
-    <xacro:cylinder id="${id}_bridge_upright" xyz="${x} ${upper_leg_y} ${(lower_floor_z + upper_rim_z + 0.11) / 2}"
-                    radius="0.021" length="${upper_rim_z + 0.11 - lower_floor_z}" rgb="${tray}"/>
-    <xacro:cylinder id="${id}_outer_leg" xyz="${x} ${outer_leg_y} ${lower_rim_z / 2}"
-                    radius="0.018" length="${lower_rim_z}" rgb="${tray}"/>
-    <xacro:box id="${id}_foot" xyz="${x} ${outer_leg_y} 0.009"
-               size="0.075 0.064 0.018" rgb="${rubber}"/>
-    <xacro:cylinder id="${id}_end_rail" xyz="${x} ${side * (channel_half_width + lower_floor_edge) / 2} ${lower_rim_z - 0.012}"
-                    radius="0.016" length="${lower_floor_edge - channel_half_width}" rgb="${tray}" roll="${pi / 2}"/>
-    <!-- 端面照片中的绿色件作为端部挡片建模。投料目标仍使用侧面照片中的食盒。 -->
-    <xacro:box id="${id}_outer_barrier" xyz="${x} ${side * (lower_floor_edge - 0.073)} ${lower_floor_z + 0.125}"
-               size="0.024 0.146 0.250" rgb="${green}"/>
-  </xacro:macro>
-
-  <xacro:macro name="module_end_frame" params="id x">
-    <xacro:cylinder id="${id}_bridge" xyz="${x} 0 ${upper_rim_z + 0.11}"
-                    radius="0.021" length="${row_depth}" rgb="${tray}" roll="${pi / 2}"/>
-    <xacro:box id="${id}_upper_traverse" xyz="${x} 0 ${upper_floor_z}"
-               size="0.042 ${row_depth} 0.04" rgb="${tray}"/>
-    <xacro:module_end_side id="${id}_pos" x="${x}" side="${1}"/>
-    <xacro:module_end_side id="${id}_neg" x="${x}" side="${-1}"/>
-  </xacro:macro>
-
   <xacro:macro name="cage_bays" params="bay">
-    <xacro:property name="x" value="${first_bay_x + bay * bay_pitch}"/>
     <link name="bay_${bay}">
-      <xacro:if value="${current_feeders}">
-        <xacro:european_bay bay="${bay}" first_x="${first_bay_x}" bays="${bays}" lower="${lower_rim_z}"
-          upper="${upper_rim_z}" variant="$(arg upper_feeder)"/>
-      </xacro:if>
-      <xacro:unless value="${current_feeders}">
-        <xacro:stand id="bay_${bay}_front_support" x="${x - bay_pitch / 2}" side="${1}"/>
-        <xacro:stand id="bay_${bay}_rear_support" x="${x - bay_pitch / 2}" side="${-1}"/>
-        <xacro:lower_face id="bay_${bay}_pos_l1" x="${x}" side="${1}"/>
-        <xacro:upper_face id="bay_${bay}_pos_l2" x="${x}" side="${1}"/>
-        <xacro:lower_face id="bay_${bay}_neg_l1" x="${x}" side="${-1}"/>
-        <xacro:upper_face id="bay_${bay}_neg_l2" x="${x}" side="${-1}"/>
-      </xacro:unless>
+      <xacro:european_bay bay="${bay}" first_x="${first_bay_x}" bays="${bays}" lower="${lower_rim_z}"
+        upper="${upper_rim_z}" variant="$(arg upper_feeder)"/>
     </link>
     <xacro:if value="${bay + 1 &lt; bays}">
       <xacro:cage_bays bay="${bay + 1}"/>
@@ -241,17 +105,7 @@
       <pose>0 ${(0.5 - index) * row_pitch} 0 0 0 0</pose>
       <static>true</static>
       <link name="rack">
-        <xacro:if value="${current_feeders}">
-          <xacro:european_frame id="frame" center_x="${rack_x}" bays="${bays}"/>
-        </xacro:if>
-        <xacro:unless value="${current_feeders}">
-          <xacro:cage_wings id="pos" side="${1}"/>
-          <xacro:cage_wings id="neg" side="${-1}"/>
-          <xacro:stand id="end_support_a" x="${rack_x + rack_length / 2}" side="${1}"/>
-          <xacro:stand id="end_support_b" x="${rack_x + rack_length / 2}" side="${-1}"/>
-          <xacro:module_end_frame id="near_end" x="${cage_start}"/>
-          <xacro:module_end_frame id="far_end" x="${rack_x + rack_length / 2}"/>
-        </xacro:unless>
+        <xacro:european_frame id="frame" center_x="${rack_x}" bays="${bays}"/>
       </link>
       <xacro:cage_bays bay="${0}"/>
     </model>
@@ -272,24 +126,17 @@
 
   <xacro:macro name="guide_lines" params="index">
     <xacro:property name="y" value="${(1 - index) * row_pitch}"/>
-    <xacro:if value="${current_feeders}">
-      <xacro:property name="offset" value="${aisle/2-guide_line_setback}"/>
-      <xacro:if value="${2*offset &gt;= guide_line_width}">
-        <xacro:if value="${index &gt; 0}">
-          <xacro:work_guide id="aisle_${index}_pos" y="${y+offset}"/>
-        </xacro:if>
-        <xacro:if value="${index &lt; rows}">
-          <xacro:work_guide id="aisle_${index}_neg" y="${y-offset}" color="blue"/>
-        </xacro:if>
+    <xacro:property name="offset" value="${aisle/2-guide_line_setback}"/>
+    <xacro:if value="${2*offset &gt;= guide_line_width}">
+      <xacro:if value="${index &gt; 0}">
+        <xacro:work_guide id="aisle_${index}_pos" y="${y+offset}"/>
       </xacro:if>
-      <xacro:unless value="${2*offset &gt;= guide_line_width}">
-        <xacro:work_guide id="aisle_${index}_center" y="${y}"/>
-      </xacro:unless>
+      <xacro:if value="${index &lt; rows}">
+        <xacro:work_guide id="aisle_${index}_neg" y="${y-offset}" color="blue"/>
+      </xacro:if>
     </xacro:if>
-    <xacro:unless value="${current_feeders}">
-      <xacro:property name="line_end" value="${end_x - 0.40}"/>
-      <xacro:box id="aisle_${index}_line" xyz="${(cross_aisle_x + line_end) / 2} ${y} 0.0006" size="${line_end - cross_aisle_x} 0.032 0.0012" rgb="${guide}" collision="false"/>
-      <xacro:box id="aisle_${index}_stop" xyz="${line_end} ${y} 0.0013" size="0.05 0.18 0.0012" rgb="${guide}" collision="false"/>
+    <xacro:unless value="${2*offset &gt;= guide_line_width}">
+      <xacro:work_guide id="aisle_${index}_center" y="${y}"/>
     </xacro:unless>
     <xacro:if value="${index &lt; rows}">
       <xacro:guide_lines index="${index + 1}"/>
@@ -348,9 +195,6 @@
         <xacro:box id="right_wall" xyz="${barn_x} ${right_wall_y - 0.05} 0.23" size="${barn_length + 0.20} 0.10 0.46" rgb="${steel}"/>
         <xacro:box id="far_wall" xyz="${shell_end_x + 0.05} ${barn_y} 0.23" size="0.10 ${barn_width} 0.46" rgb="${steel}"/>
         <xacro:box id="entry_wall" xyz="${entrance_x - 0.05} ${barn_y} 0.23" size="0.10 ${barn_width} 0.46" rgb="${steel}"/>
-        <xacro:unless value="${current_feeders}">
-          <xacro:box id="cross_aisle_line" xyz="${cross_aisle_x} ${barn_y} 0.0013" size="0.032 ${rows * row_pitch} 0.0012" rgb="${guide}" collision="false"/>
-        </xacro:unless>
         <xacro:guide_lines index="${0}"/>
       </link>
     </model>

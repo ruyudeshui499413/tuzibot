@@ -2,16 +2,15 @@
 """蓝牙认证后启动实车底盘。在驱动器可读前保持停用。"""
 
 from pathlib import Path
+from subprocess import DEVNULL, TimeoutExpired, run
 from time import monotonic
 
+from ament_index_python.packages import get_package_prefix
 from controller_manager_msgs.srv import ListControllers, ListHardwareComponents
 from controller_manager_msgs.srv import SetHardwareComponentState, SwitchController
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool
-
-from tuzibot_base.socketcan import SocketCan
-from tuzibot_base.zlac8015d import ZlacWheel
 
 
 class BleActivation(Node):
@@ -20,6 +19,8 @@ class BleActivation(Node):
         self.interface = self.declare_parameter('can_interface', 'can0').value
         self.node_id = self.declare_parameter('node_id', 1).value
         self.device = self.declare_parameter('can_device', '').value
+        hardware_package = 'tuzibot_base_hardware'
+        self.check_drive = Path(get_package_prefix(hardware_package)) / 'lib' / hardware_package / 'check_drive'
         self.session_at = None
         self.create_subscription(Bool, '/tuzibot/remote/ble_authenticated', self.on_session, 1)
         manager = '/controller_manager/'
@@ -45,13 +46,10 @@ class BleActivation(Node):
         try:
             if self.device and not Path('/dev/canable').samefile(self.device):
                 return False
-            bus = SocketCan(self.interface, 0x580 + self.node_id)
-            try:
-                sample = ZlacWheel(bus, self.node_id).read()
-                return sample.velocity_rad_s == 0 and not sample.fault_code
-            finally:
-                bus.close()
-        except (OSError, ValueError):
+            result = run([self.check_drive, self.interface, str(self.node_id)],
+                         stdin=DEVNULL, timeout=0.25, check=False)
+            return result.returncode == 0
+        except (OSError, TimeoutExpired):
             return False
 
     def enable_if_ready(self):

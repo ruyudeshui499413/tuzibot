@@ -34,38 +34,7 @@
       depth="${camera_depth}" width="0.040" height="0.032" lens_radius="0.009"/>
   </xacro:macro>
 
-  <xacro:macro name="inspection_camera" params="id parent xyz side">
-    <link name="${id}">
-      <xacro:model_box id="camera_housing" xyz="0 0 0" size="0.069 0.061 0.051" material="frame"/>
-      <xacro:model_cylinder id="camera_lens" xyz="0 0.035 0" radius="0.016" length="0.015"
-        rpy="${pi/2} 0 0" material="buffer"/>
-      <xacro:model_box id="fill_light" xyz="0.052 0.01 0" size="0.027 0.031 0.038" material="steel"/>
-    </link>
-    <xacro:fixed_mount parent="${parent}" child="${id}" xyz="${xyz}" rpy="0 0 ${pi if side &lt; 0 else 0}"/>
-  </xacro:macro>
 
-  <xacro:macro name="robot_services" params="parent side lower_z upper_z">
-    <link name="equipment_mast">
-      <xacro:model_box id="mast_a" xyz="-0.283 0.266 1.057" size="0.044 0.026 1.56" material="frame"/>
-      <xacro:model_box id="mast_b" xyz="-0.283 -0.266 1.057" size="0.044 0.026 1.56" material="frame"/>
-      <xacro:model_box id="crossbar" xyz="-0.28 0 ${upper_z+0.175}" size="0.044 0.53 0.032" material="frame"/>
-      <xacro:model_box id="lower_mount_beam" xyz="-0.055 ${-side*0.255} ${lower_z+0.041}"
-        size="0.488 0.025 0.035" material="frame"/>
-      <xacro:model_box id="upper_mount_beam" xyz="-0.055 ${-side*0.255} ${upper_z+0.041}"
-        size="0.488 0.025 0.035" material="frame"/>
-      <xacro:model_box id="controller" xyz="0.163 0 0.144" size="0.30 0.157 0.105" material="frame"/>
-      <xacro:model_box id="access_panel" xyz="-0.59 0 0.150" size="0.037 0.24 0.115" material="frame"/>
-      <xacro:model_cylinder id="front_lidar" xyz="0.608 0.218 0.373" radius="0.052" length="0.048" material="frame"/>
-      <xacro:model_cylinder id="rear_lidar" xyz="-0.603 0 0.352" radius="0.049" length="0.048" material="frame"/>
-      <xacro:model_cylinder id="mic" xyz="-0.247 ${side*0.222} ${lower_z+0.34}" radius="0.024" length="0.035"
-        rpy="${pi/2} 0 0" material="steel"/>
-    </link>
-    <xacro:fixed_mount parent="${parent}" child="equipment_mast" xyz="0 0 0"/>
-    <xacro:inspection_camera id="lower_inspection_camera" parent="equipment_mast"
-      xyz="-0.282 ${side*0.221} ${lower_z+0.16}" side="${side}"/>
-    <xacro:inspection_camera id="upper_inspection_camera" parent="equipment_mast"
-      xyz="-0.282 ${side*0.221} ${upper_z+0.14}" side="${side}"/>
-  </xacro:macro>
   <xacro:macro name="compact_services" params="parent camera_parent side lower upper">
     <link name="compact_electronics">
       <xacro:model_box id="control_box" xyz="0.3025 ${-side*0.1675} 0.5575"

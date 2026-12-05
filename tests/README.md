@@ -2,20 +2,18 @@
 
 在仓库根目录加载 ROS 2 Humble 后运行。测试代码和现场数据、截图、日志及参数放在此目录。每个结果写清使用的模型、姿态和输入范围。
 
+本机台架原始采样见 `tests/results/raw/`，对应结论见 `tests/results/`。
+
 ```bash
 source /opt/ros/humble/setup.bash
 python3 tests/check_prototype_layout.py
-python3 tests/check_modular_fit.py --aisle-width 0.8
-python3 tests/check_feeder_access.py --aisle-width 0.8 --json
 ```
 
 | 脚本 | 覆盖范围 |
 | --- | --- |
 | [`check_prototype_layout.py`](check_prototype_layout.py) | 低底盘、轮组、电池和提升。核对黄蓝导引线、前后巡线相机、康发笼组和固定弯头。检查下层圆筒隔板到筒壁和料盘的几何连续性，以及 800 mm 过道居中、车身横倾 0° 与 ±1.25° 时圆筒 A、B 和上层方盒的伸出和刚性净空。 |
-| [`check_modular_fit.py`](check_modular_fit.py) | 早期称重料匣方案，检查伸出和落料。 |
-| [`check_feeder_access.py`](check_feeder_access.py) | 早期旋转伸缩导槽方案，含碰撞检查的反例。 |
 
-构建并加载 `.colcon/install/setup.bash` 后，后两项也可按 `ros2 run tuzibot_description <脚本名>` 运行。结果用于样机设计评审，现场验收状态见 [样机设计](../docs/prototype-design.md#验证状态)。
+结果用于样机设计评审，现场验收状态见 [样机设计](../docs/prototype-design.md#验证状态)。
 
 [兔棚视觉巡线仿真](barn-line-follow.md)记录运行方式、前后相机工况和 Gazebo 位姿。
 

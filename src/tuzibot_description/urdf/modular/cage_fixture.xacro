@@ -64,40 +64,4 @@
         xyz="${euro_pitch/2} ${-side*euro_square_y} ${upper+hose_outlet_height}"/>
     </xacro:if>
   </xacro:macro>
-
-  <!-- 早期投料机构的参考工装。 -->
-  <xacro:macro name="test_bowl" params="id side near rim width depth">
-    <xacro:property name="wall" value="0.014"/>
-    <xacro:property name="height" value="0.125"/>
-    <xacro:model_box id="${id}_bottom" xyz="0 ${side*(near+depth/2)} ${rim-height+wall/2}"
-      size="${width} ${depth} ${wall}" material="tray"/>
-    <xacro:model_box id="${id}_rim_near" xyz="0 ${side*(near+wall/2)} ${rim-height/2}"
-      size="${width} ${wall} ${height}" material="tray"/>
-    <xacro:model_box id="${id}_rim_far" xyz="0 ${side*(near+depth-wall/2)} ${rim-height/2}"
-      size="${width} ${wall} ${height}" material="tray"/>
-    <xacro:model_box id="${id}_rim_a" xyz="${(width-wall)/2} ${side*(near+depth/2)} ${rim-height/2}"
-      size="${wall} ${depth-2*wall} ${height}" material="tray"/>
-    <xacro:model_box id="${id}_rim_b" xyz="${-(width-wall)/2} ${side*(near+depth/2)} ${rim-height/2}"
-      size="${wall} ${depth-2*wall} ${height}" material="tray"/>
-  </xacro:macro>
-
-  <xacro:macro name="legacy_cage_fixture" params="parent xyz side lower upper">
-    <xacro:property name="out_z" value="${upper-0.315}"/>
-    <xacro:property name="in_z" value="${lower-0.095}"/>
-    <xacro:property name="slope" value="${atan2(out_z-in_z,0.515)}"/>
-    <link name="test_cage">
-      <xacro:test_bowl id="upper" side="${side}" near="0.0" rim="${upper}" width="0.30" depth="0.24"/>
-      <xacro:test_bowl id="lower" side="${side}" near="0.14" rim="${lower}" width="0.31" depth="0.225"/>
-      <xacro:model_box id="sloped_shelf" xyz="0 ${side*0.2975} ${(out_z+in_z)/2}"
-        size="0.865 ${sqrt(0.515**2+(out_z-in_z)**2)} 0.014" rpy="${-side*slope} 0 0" material="shelf"/>
-      <xacro:model_box id="post_a" xyz="0.435 ${side*0.09} ${(upper+0.27)/2}" size="0.048 0.048 ${upper+0.27}" material="frame"/>
-      <xacro:model_box id="post_b" xyz="-0.435 ${side*0.09} ${(upper+0.27)/2}" size="0.048 0.048 ${upper+0.27}" material="frame"/>
-      <xacro:model_box id="lower_opening_a" xyz="0.192 ${side*0.065} ${lower+0.117}"
-        size="0.022 0.023 0.30" material="steel"/>
-      <xacro:model_box id="lower_opening_b" xyz="-0.192 ${side*0.065} ${lower+0.117}"
-        size="0.022 0.023 0.30" material="steel"/>
-      <xacro:model_box id="upper_frame" xyz="0 ${side*0.20} ${upper+0.265}" size="0.867 0.025 0.022" material="steel"/>
-    </link>
-    <xacro:fixed_mount parent="${parent}" child="test_cage" xyz="${xyz}"/>
-  </xacro:macro>
 </robot>

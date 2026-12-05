@@ -33,4 +33,4 @@
 
 在 Kp 340 对照的预检中，曾读到右轴减速时间写入应答后仍为 100 ms，另一次读到静止期间的瞬时非零轮速。插件增加了逐轴写入确认和有限重试，并在使能前限时等待两轴精确零速。虚拟 CAN 回归模拟应答后未应用参数，单元测试覆盖一次轮速读回抖动。完成复测后确认双轮零速、驱动器停用、原参数已恢复。
 
-原始数据位于 `.colcon/loaded-straight-{500,1000,2000}.json`、`.colcon/loaded-check-2000.json` 和 `.colcon/loaded-check-kp340-ki2000.json`。
+原始数据位于 `tests/results/raw/loaded-straight-{500,1000,2000}.json`、`tests/results/raw/loaded-check-2000.json` 和 `tests/results/raw/loaded-check-kp340-ki2000.json`。

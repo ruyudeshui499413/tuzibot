@@ -157,6 +157,12 @@ WheelFeedback Zlac8015d::active_feedback()
   return feedback();
 }
 
+bool Zlac8015d::ready_for_activation()
+{
+  healthy_status();
+  return feedback().velocity_tenths_rpm == std::array<int32_t, 2>{};
+}
+
 WheelPdoConfiguration Zlac8015d::pdo_configuration()
 {
   WheelPdoConfiguration settings{};

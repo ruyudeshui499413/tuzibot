@@ -1,9 +1,7 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="tuzibot_modular_feeder">
   <xacro:arg name="view" default="robot"/>
-  <xacro:arg name="layout" default="prototype"/>
   <xacro:arg name="feed_side" default="left"/>
-  <xacro:arg name="lower_cassette" default="thin"/>
   <xacro:arg name="buffer_outlets" default="2"/>
   <xacro:arg name="lower_rim_z" default="auto"/>
   <xacro:arg name="upper_rim_z" default="auto"/>
@@ -13,140 +11,86 @@
   <xacro:arg name="aisle_width" default="0.8"/>
 
   <xacro:include filename="modular/geometry.xacro"/>
-  <xacro:include filename="modular/chassis.xacro"/>
   <xacro:include filename="modular/station.xacro"/>
-  <xacro:include filename="modular/main_hopper.xacro"/>
   <xacro:include filename="modular/elevator.xacro"/>
   <xacro:include filename="modular/compact_frame.xacro"/>
   <xacro:include filename="modular/steel_chassis.xacro"/>
   <xacro:include filename="modular/compact_lift.xacro"/>
   <xacro:include filename="modular/compact_supply.xacro"/>
   <xacro:include filename="modular/hose_feeder.xacro"/>
-  <xacro:include filename="modular/buffer.xacro"/>
-  <xacro:include filename="modular/metering.xacro"/>
-  <xacro:include filename="modular/cassette.xacro"/>
-  <xacro:include filename="modular/feeder.xacro"/>
   <xacro:include filename="modular/sensors.xacro"/>
   <xacro:include filename="modular/cage_fixture.xacro"/>
 
   <xacro:property name="view" value="$(arg view)"/>
   <xacro:property name="side" value="${-1 if '$(arg feed_side)' == 'right' else 1}"/>
   <xacro:property name="outlets" value="${int('$(arg buffer_outlets)')}"/>
-  <xacro:property name="lower_style" value="$(arg lower_cassette)"/>
   <xacro:property name="assembled" value="${view in ['robot', 'dock', 'feed_test']}"/>
-  <xacro:property name="prototype" value="${'$(arg layout)' == 'prototype' or view == 'frame'}"/>
-  <xacro:property name="lower_rim" value="${(euro_lower_rim if prototype else 1.0) if '$(arg lower_rim_z)' == 'auto' else float('$(arg lower_rim_z)')}"/>
+  <xacro:property name="lower_rim" value="${euro_lower_rim if '$(arg lower_rim_z)' == 'auto' else float('$(arg lower_rim_z)')}"/>
   <xacro:property name="default_fixture_upper" value="${1.360 if '$(arg upper_feeder)' == 'white' else 1.340}"/>
-  <xacro:property name="upper_rim" value="${(default_fixture_upper if prototype else 1.6) if '$(arg upper_rim_z)' == 'auto' else float('$(arg upper_rim_z)')}"/>
-  <xacro:property name="lower_z" value="${lower_rim+0.025}"/>
-  <xacro:property name="upper_z" value="${upper_rim+0.025}"/>
+  <xacro:property name="upper_rim" value="${default_fixture_upper if '$(arg upper_rim_z)' == 'auto' else float('$(arg upper_rim_z)')}"/>
   <!-- 对位工装只调整两层喂料模组，整车提升和缓存保持原有交接高度。 -->
-  <xacro:property name="supply_reference" value="${1.6 if prototype else upper_rim}"/>
+  <xacro:property name="supply_reference" value="1.6"/>
   <xacro:property name="lower_inlet_z" value="${min(lower_rim+hose_lower_inlet_rise, supply_reference+0.16)}"/>
   <xacro:property name="upper_inlet_z" value="${min(upper_rim+hose_upper_inlet_rise, supply_reference+0.19)}"/>
-  <xacro:property name="buffer_z" value="${upper_rim+0.28}"/>
-  <xacro:property name="auger_z" value="${buffer_z-0.027}"/>
   <xacro:property name="prototype_hopper_z" value="${steel_deck_z+0.010}"/>
   <xacro:property name="prototype_lift_delta" value="${supply_reference-1.6+0.270-prototype_hopper_z}"/>
 
   <link name="base_link"/>
-  <xacro:if value="${prototype}">
-    <xacro:if value="${assembled or view in ['frame', 'chassis']}">
-      <xacro:steel_chassis parent="base_link" side="${side}" equipment="${assembled}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'frame'}">
-      <xacro:compact_frame parent="welded_chassis" side="${side}" lower="${lower_rim}" upper="${upper_rim}" supply="${supply_reference}"/>
-      <!-- 模组壳体背面 X=0.405，贴合车头 4040 横梁的内侧面。 -->
-      <xacro:compact_lift parent="front_module_crossbars_4040" xyz="0.208 ${side*0.0475} ${prototype_hopper_z+0.030}"
-        lift_delta="${prototype_lift_delta}" side="${side}"/>
-    </xacro:if>
-    <xacro:if value="${view == 'elevator'}">
-      <xacro:compact_lift parent="base_link" xyz="0 0 0" lift_delta="${prototype_lift_delta}" side="${side}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'main_hopper'}">
-      <xacro:compact_main_hopper parent="base_link"
-        xyz="${'-0.110 '+str(-side*0.025)+' '+str(prototype_hopper_z) if assembled else '0 0 0.05'}" side="${side}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view in ['buffer', 'metering']}">
-      <xacro:compact_buffer parent="base_link" upper="${supply_reference}" side="${side}" outlets="${outlets}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'metering'}">
-      <xacro:compact_metering parent="base_link" side="${side}" upper="${supply_reference}"
-        lower_inlet_z="${lower_inlet_z}" upper_inlet_z="${upper_inlet_z}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'feeder'}">
-      <xacro:hose_nozzle_stage id="lower" parent="${'work_side_4040' if assembled else 'base_link'}"
-        x="0.025" rim="${lower_rim if assembled else 0.13}" side="${side}"
-        offset="${hose_lower_mount_offset}" inlet_z="${lower_inlet_z if assembled else 0.13+hose_lower_inlet_rise}"/>
-    </xacro:if>
-    <xacro:if value="${assembled}">
-      <xacro:hose_nozzle_stage id="upper" parent="work_side_4040"
-        x="0.025" rim="${upper_rim}" side="${side}"
-        offset="${hose_upper_mount_offset}" inlet_z="${upper_inlet_z}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'sensors'}">
-      <xacro:compact_services parent="base_link" camera_parent="${'work_side_4040' if assembled else 'base_link'}"
-        side="${side}" lower="${lower_rim}" upper="${upper_rim}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'sensors'}">
-      <xacro:floor_line_camera id="front_line_camera" parent="base_link" end="${1}"/>
-      <xacro:floor_line_camera id="rear_line_camera" parent="base_link" end="${-1}"/>
-    </xacro:if>
+  <xacro:if value="${assembled or view in ['frame', 'chassis']}">
+    <xacro:steel_chassis parent="base_link" side="${side}" equipment="${assembled}"/>
+  </xacro:if>
+  <xacro:if value="${assembled or view == 'frame'}">
+    <xacro:compact_frame parent="welded_chassis" side="${side}" lower="${lower_rim}" upper="${upper_rim}" supply="${supply_reference}"/>
+    <!-- 模组壳体背面 X=0.405，贴合车头 4040 横梁的内侧面。 -->
+    <xacro:compact_lift parent="front_module_crossbars_4040" xyz="0.208 ${side*0.0475} ${prototype_hopper_z+0.030}"
+      lift_delta="${prototype_lift_delta}" side="${side}"/>
+  </xacro:if>
+  <xacro:if value="${view == 'elevator'}">
+    <xacro:compact_lift parent="base_link" xyz="0 0 0" lift_delta="${prototype_lift_delta}" side="${side}"/>
+  </xacro:if>
+  <xacro:if value="${assembled or view == 'main_hopper'}">
+    <xacro:compact_main_hopper parent="base_link"
+      xyz="${'-0.110 '+str(-side*0.025)+' '+str(prototype_hopper_z) if assembled else '0 0 0.05'}" side="${side}"/>
+  </xacro:if>
+  <xacro:if value="${assembled or view in ['buffer', 'metering']}">
+    <xacro:compact_buffer parent="base_link" upper="${supply_reference}" side="${side}" outlets="${outlets}"/>
+  </xacro:if>
+  <xacro:if value="${assembled or view == 'metering'}">
+    <xacro:compact_metering parent="base_link" side="${side}" upper="${supply_reference}"
+      lower_inlet_z="${lower_inlet_z}" upper_inlet_z="${upper_inlet_z}"/>
+  </xacro:if>
+  <xacro:if value="${assembled or view == 'feeder'}">
+    <xacro:hose_nozzle_stage id="lower" parent="${'work_side_4040' if assembled else 'base_link'}"
+      x="0.025" rim="${lower_rim if assembled else 0.13}" side="${side}"
+      offset="${hose_lower_mount_offset}" inlet_z="${lower_inlet_z if assembled else 0.13+hose_lower_inlet_rise}"/>
+  </xacro:if>
+  <xacro:if value="${assembled}">
+    <xacro:hose_nozzle_stage id="upper" parent="work_side_4040"
+      x="0.025" rim="${upper_rim}" side="${side}"
+      offset="${hose_upper_mount_offset}" inlet_z="${upper_inlet_z}"/>
+  </xacro:if>
+  <xacro:if value="${assembled or view == 'sensors'}">
+    <xacro:compact_services parent="base_link" camera_parent="${'work_side_4040' if assembled else 'base_link'}"
+      side="${side}" lower="${lower_rim}" upper="${upper_rim}"/>
+  </xacro:if>
+  <xacro:if value="${assembled or view == 'sensors'}">
+    <xacro:floor_line_camera id="front_line_camera" parent="base_link" end="${1}"/>
+    <xacro:floor_line_camera id="rear_line_camera" parent="base_link" end="${-1}"/>
   </xacro:if>
 
-  <xacro:unless value="${prototype}">
-    <xacro:if value="${assembled or view == 'chassis'}">
-      <xacro:chassis parent="base_link"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'main_hopper'}">
-      <xacro:main_hopper parent="base_link" xyz="${'-0.11 0 0.29' if assembled else '0 0 0.05'}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'elevator'}">
-      <xacro:bucket_elevator parent="base_link" xyz="${'0.54 0 0.295' if assembled else '0 0 0'}"
-        extra_lift="${upper_rim-1.6}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'buffer' or view == 'metering'}">
-      <xacro:buffer_hopper parent="base_link" xyz="0.075 0 ${buffer_z}" outlets="${outlets}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'metering'}">
-      <xacro:metering parent="base_link" xyz="0.025 0 ${auger_z}" side="${side}"
-        lower_drop="${lower_z+(0.060 if lower_style == 'thin' else 0.086)+0.026-auger_z}"
-        upper_drop="${upper_z+0.086+0.026-auger_z}"/>
-    </xacro:if>
-    <xacro:if value="${assembled}">
-      <xacro:feeder_head id="lower" parent="base_link" xyz="0 0 ${lower_z}" side="${side}" style="${lower_style}"/>
-      <xacro:feeder_head id="upper" parent="base_link" xyz="0 0 ${upper_z}" side="${side}" style="full"/>
-    </xacro:if>
-    <xacro:if value="${view == 'feeder'}">
-      <xacro:feeder_head id="lower" parent="base_link" xyz="0 0 0.13" side="${side}" style="${lower_style}"/>
-    </xacro:if>
-    <xacro:if value="${assembled or view == 'sensors'}">
-      <xacro:robot_services parent="base_link" side="${side}" lower_z="${lower_z}" upper_z="${upper_z}"/>
-    </xacro:if>
-  </xacro:unless>
-
-  <xacro:if value="${view == 'cassette'}">
-    <xacro:dose_cassette id="lower" parent="base_link" xyz="0 0 0.03" side="${side}" style="${lower_style}"/>
-  </xacro:if>
   <xacro:if value="${view in ['station','dock']}">
     <xacro:refill_station parent="base_link"
-      xyz="${'-0.973 '+str(-side*0.025)+' 0' if view == 'dock' and prototype else ('-1.15 0 0' if assembled else '0 0 0')}"
-      spout_extension="${0.9625-(prototype_hopper_z+0.535) if view == 'dock' and prototype else 0.0}"/>
+      xyz="${'-0.973 '+str(-side*0.025)+' 0' if view == 'dock' else '0 0 0'}"
+      spout_extension="${0.9625-(prototype_hopper_z+0.535) if view == 'dock' else 0.0}"/>
   </xacro:if>
   <xacro:if value="${view in ['feed_test','cage']}">
-    <xacro:if value="${prototype}">
-      <xacro:property name="lower_compartment" value="$(arg lower_compartment)"/>
-      <xacro:property name="lower_target_x" value="${-euro_half_target_x if lower_compartment == 'a' else euro_half_target_x}"/>
-      <xacro:property name="target_x" value="${euro_pitch/2 if '$(arg fixture_target)' == 'upper' else lower_target_x}"/>
-      <xacro:property name="fixture_x" value="${0.025-target_x if assembled else 0}"/>
-      <xacro:property name="fixture_y" value="${side*(float('$(arg aisle_width)')/2+euro_half_width) if assembled else 0}"/>
-      <xacro:cage_fixture parent="base_link" xyz="${fixture_x} ${fixture_y} 0" side="${side}"
-        lower="${lower_rim}" upper="${upper_rim}" variant="$(arg upper_feeder)" show_targets="${assembled}"
-        lower_compartment="${lower_compartment}"/>
-    </xacro:if>
-    <xacro:unless value="${prototype}">
-      <xacro:legacy_cage_fixture parent="base_link" xyz="0 ${side*0.4 if assembled else 0} 0" side="${side}"
-        lower="${lower_rim}" upper="${upper_rim}"/>
-    </xacro:unless>
+    <xacro:property name="lower_compartment" value="$(arg lower_compartment)"/>
+    <xacro:property name="lower_target_x" value="${-euro_half_target_x if lower_compartment == 'a' else euro_half_target_x}"/>
+    <xacro:property name="target_x" value="${euro_pitch/2 if '$(arg fixture_target)' == 'upper' else lower_target_x}"/>
+    <xacro:property name="fixture_x" value="${0.025-target_x if assembled else 0}"/>
+    <xacro:property name="fixture_y" value="${side*(float('$(arg aisle_width)')/2+euro_half_width) if assembled else 0}"/>
+    <xacro:cage_fixture parent="base_link" xyz="${fixture_x} ${fixture_y} 0" side="${side}"
+      lower="${lower_rim}" upper="${upper_rim}" variant="$(arg upper_feeder)" show_targets="${assembled}"
+      lower_compartment="${lower_compartment}"/>
   </xacro:if>
 </robot>

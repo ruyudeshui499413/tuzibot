@@ -1,4 +1,4 @@
-41# T0000000000000u zibot 兔棚喂料机器人
+# Tuzibot 兔棚喂料机器人
 
 | 目录 | 入口 |
 | --- | --- |
@@ -7,7 +7,7 @@
 | `communication/` | [兔棚照片及手绘图](communication/images/) · [料斗门动作演示](communication/lift-door-cycle.html) |
 | `tests/` | [模型检查及运行方式](tests/README.md) |
 
-[仓库协作约定](AGENTS.md) · [早期机械方案](docs/archive/mechanical/model-notes.md) · [早期需求与调研记录](docs/archive/early-openspec/changes/design-rabbit-feeding-robot-hardware/proposal.md)
+[仓库协作约定](AGENTS.md)
 
 ## 构建与演示
 

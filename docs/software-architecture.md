@@ -8,8 +8,7 @@
 src/
 ├── hardware/                       真实设备的接入
 │   ├── tuzibot_base_hardware/       轮毂电机与驱动器，ros2_control 插件
-│   ├── tuzibot_imu/                 串口 IMU
-│   └── tuzibot_base/                现有单右轮只读诊断，过渡保留
+│   └── tuzibot_imu/                 串口 IMU
 ├── autonomy/                       识别、定位、规划和任务
 │   ├── tuzibot_line_follow/         黄蓝线识别与巡线控制
 │   └── tuzibot_barn_planner/        棚舍地图与路线规划
@@ -56,7 +55,7 @@ src/
 
 | 模块 | 维护规则 |
 | --- | --- |
-| `tuzibot_base` 和 `tuzibot_base_hardware` 都有 SocketCAN 和 ZLAC 对象读取代码 | 前者只做独立台架诊断。实车运行中的反馈、状态和配置由 C++ 底盘插件维护。需要补充实车诊断时优先扩展现有 CAN 线程的反馈，避免同一驱动器出现两套并行 SDO 请求。 |
+| ZLAC8015D 通信 | `tuzibot_base_hardware` 维护对象字典和 SocketCAN。手机认证后，整车启动在硬件停用期间调用包内只读检查，确认双轮静止且无报警。使能后的通信由底盘插件独占。 |
 | 网关截图 | 直接接收标准 ROS 图像并编码预览图。巡线调试图由巡线节点生成。 |
 | Gazebo 与自主运行 | Gazebo 场景、桥接与世界位姿演示在仿真包。相机闭环调用独立的巡线节点。自动投喂任务按实车定位与设备反馈开发。 |
 | 整车启动与设备台架 | 手机调试等整车组合在 `tuzibot_bringup`，底盘硬件包保留 `base_control.launch.py` 与控制器配置。 |
