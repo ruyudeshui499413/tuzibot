@@ -25,8 +25,8 @@ diff_drive_controller:
     linear.x.min_acceleration: -0.60
     linear.x.max_acceleration: 0.60
     linear.x.has_jerk_limits: true
-    linear.x.min_jerk: -24.0
-    linear.x.max_jerk: 24.0
+    linear.x.min_jerk: -6.0
+    linear.x.max_jerk: 6.0
     angular.z.has_velocity_limits: true
     angular.z.min_velocity: -0.85
     angular.z.max_velocity: 0.85
@@ -34,6 +34,6 @@ diff_drive_controller:
     angular.z.min_acceleration: -1.50
     angular.z.max_acceleration: 1.50
     angular.z.has_jerk_limits: true
-    angular.z.min_jerk: -48.0
-    angular.z.max_jerk: 48.0
+    angular.z.min_jerk: -15.0
+    angular.z.max_jerk: 15.0
     publish_rate: 30.0
