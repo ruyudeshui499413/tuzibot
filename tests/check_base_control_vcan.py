@@ -259,18 +259,21 @@ def check(node, drive, fast_profile, use_pdo):
 
     command = Twist()
     command.linear.x = 1.2 if fast_profile else 0.2
-    send_for(command, 1.95 if fast_profile else 0.45)
     if fast_profile:
+        send_for(command, 1.0)
+        assert 30 <= drive.targets[1] <= 41, '直行给定在一秒内超出预期升速范围'
+        send_for(command, 2.7)
         assert drive.targets == (-116, 116), '差速控制器未限制车体线速度'
         first_target = next(value for index, subindex, value in drive.writes
                             if (index, subindex) == (0x60ff, 3) and value)
         assert 0 < first_target >> 16 <= 5, '启动给定未受差速控制器的加速度限制'
         command.angular.z = 1.1
-        send_for(command, 0.78)
+        send_for(command, 1.3)
         assert drive.targets == (-79, 120), '转弯时未按轮速上限同比例缩放'
         command.linear.x = 1.0
         command.angular.z = 0.0
     else:
+        send_for(command, 0.45)
         assert (0x60ff, 3, 0x000afff6) in drive.writes
     assert any(message.pose.pose.position.x > 0.0 for message in odometry)
     if use_pdo:
@@ -280,7 +283,7 @@ def check(node, drive, fast_profile, use_pdo):
         assert drive.nonzero_sdo_targets == 0
         assert drive.registers[(0x1800, 5)] == drive.registers[(0x1801, 5)] == 20
         print(f'虚拟 CAN 的双轮 RPDO 周期中位数 {median(intervals)*1000:.2f} ms', flush=True)
-    await_condition(lambda: drive.targets == (0, 0), '速度指令超时后目标未归零')
+    await_condition(lambda: drive.targets == (0, 0), '速度指令超时后目标未归零', timeout=4.0)
     assert drive.control == 15
     print('差速速度输出、轮向、限速和指令超时通过', '1 m/s及120 rpm限速' if fast_profile else '10 rpm限速', flush=True)
 
@@ -341,7 +344,7 @@ def check(node, drive, fast_profile, use_pdo):
     assert drive.writes[write_index] == (0x6040, 0, 0)
     assert not any(value for i, sub, value in drive.writes[write_index:] if (i, sub) == (0x60ff, 3))
     # 先撤销旧目标，给控制器足够的时间按车体减速度上限回到零。
-    send_for(Twist(), 1.95 if fast_profile else .5)
+    send_for(Twist(), 3.8 if fast_profile else .9)
     publisher.publish(command)
     await_condition(lambda: drive.targets != (0, 0), 'CAN 恢复后新指令未生效')
     print('CAN 超时后自动重连，先清零，持续旧速度无效，新指令可用', flush=True)

@@ -22,12 +22,12 @@ diff_drive_controller:
     linear.x.min_velocity: -0.5
     linear.x.max_velocity: 1.0
     linear.x.has_acceleration_limits: true
-    linear.x.min_acceleration: -0.60
-    linear.x.max_acceleration: 0.60
+    linear.x.min_acceleration: -0.30
+    linear.x.max_acceleration: 0.30
     angular.z.has_velocity_limits: true
     angular.z.min_velocity: -0.85
     angular.z.max_velocity: 0.85
     angular.z.has_acceleration_limits: true
-    angular.z.min_acceleration: -1.50
-    angular.z.max_acceleration: 1.50
+    angular.z.min_acceleration: -0.75
+    angular.z.max_acceleration: 0.75
     publish_rate: 30.0

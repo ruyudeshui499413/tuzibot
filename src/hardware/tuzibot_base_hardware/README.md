@@ -36,7 +36,7 @@ ros2 launch tuzibot_base_hardware base_control.launch.py use_mock_hardware:=fals
 
 `driver_acceleration_ms` 和 `driver_deceleration_ms` 默认传入 `0`，`driver_speed_kp`、`driver_speed_ki` 和 `driver_speed_smoothing` 默认传入 `keep`。台架诊断可显式覆盖对应对象 `6083`、`6084`、`201D`、`201E` 和 `2018`。插件使能前逐轴写入并读回，停用确认后恢复进入本次会话前的值。
 
-启停与转向先在[差速控制器配置](config/controllers.yaml)中调试。线加速度和减速度上限均为 0.60 m/s²，角加速度和减速度上限均为 1.50 rad/s²。
+启停与转向先在[差速控制器配置](config/controllers.yaml)中调试。线加速度和减速度上限均为 0.30 m/s²，角加速度和减速度上限均为 0.75 rad/s²。
 
 实车启动进入 `inactive`。两轮架空并固定轮轴后，依次激活硬件组件和差速控制器。停止时先停用差速控制器，再停用硬件。
 
