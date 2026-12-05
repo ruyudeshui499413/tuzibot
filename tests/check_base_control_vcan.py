@@ -48,7 +48,8 @@ class SimulatedDrive(Thread):
         self.socket = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
         self.socket.bind((INTERFACE,))
         self.socket.settimeout(0.001)
-        self.registers = {(0x2000, 0): 100, (0x2034, 1): 2, (0x2034, 2): 2, (0x2035, 0): 2840,
+        self.registers = {(0x2000, 0): 100, (0x200f, 0): 1,
+                          (0x2034, 1): 2, (0x2034, 2): 2, (0x2035, 0): 2840,
                           (0x6077, 3): 0xfff50014, (0x6083, 1): 100, (0x6083, 2): 110,
                           (0x6084, 1): 100, (0x6084, 2): 100,
                           (0x201d, 1): 220, (0x201d, 2): 230,
@@ -88,7 +89,8 @@ class SimulatedDrive(Thread):
                     self.pdo_targets.append((monotonic(), targets))
                     packed = (targets[1] & 0xffff) << 16 | (targets[0] & 0xffff)
                     self.writes.append((0x60ff, 3, packed))
-                    self.set_targets(targets)
+                    if self.registers.get((0x200f, 0)) == 0:
+                        self.set_targets(targets)
                 if self.operational:
                     self.send_feedback()
 
@@ -139,8 +141,13 @@ class SimulatedDrive(Thread):
                 self.registers[(0x6061, 0)] = value
             if key == (0x60ff, 3):
                 self.nonzero_sdo_targets += int(value != 0)
-                self.set_targets(tuple(int.from_bytes(data[i:i+2], 'little', signed=True)
-                                       for i in (4, 6)))
+                if self.registers.get((0x200f, 0)) == 1:
+                    self.set_targets(tuple(int.from_bytes(data[i:i+2], 'little', signed=True)
+                                           for i in (4, 6)))
+            if index == 0x60ff and subindex in (1, 2) and self.registers.get((0x200f, 0), 0) == 0:
+                targets = list(self.targets)
+                targets[subindex - 1] = int.from_bytes(data[4:8], 'little', signed=True)
+                self.set_targets(tuple(targets))
             reply, value = 0x60, 0
         return bytes([reply]) + data[1:4] + (value & 0xffffffff).to_bytes(4, 'little')
 
@@ -205,6 +212,7 @@ def check(node, drive, fast_profile, use_pdo):
     assert component.state.label == 'inactive' and not drive.writes
     print('实车插件成功加载为 inactive，初始阶段无驱动器写入', flush=True)
     assert hardware_state('active').ok
+    assert drive.registers[(0x200f, 0)] == (0 if use_pdo else 1)
     assert all(drive.registers[(0x6083, axis)] == 60 for axis in (1, 2))
     assert all(drive.registers[(0x6084, axis)] == 35 for axis in (1, 2))
     assert drive.writes.count((0x6084, 1, 35)) == 1

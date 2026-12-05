@@ -74,7 +74,7 @@ ros2 launch tuzibot_bringup remote.launch.py transport:=ble ble_max_speed:=1.0 r
 
 ### 样机开机调试
 
-开发笔记本使用 [tuzibot-phone-debug.service](../../tuzibot_bringup/systemd/tuzibot-phone-debug.service)。用户服务启用 linger 后随系统启动，读取 `~/.config/tuzibot/phone-hardware.json` 和既有中转配置。配置按 USB 的稳定设备路径识别 CANable 和 IMU，沿用系统的 `can0-auto.service` 及 BlueZ。ROS 域为 167，DDS 限于本机。当前样机使用 `can_mode` 为 `pdo` 的 100 Hz 链路，最高挡由本机配置的 `ble_max_speed` 指定。
+开发笔记本使用 [tuzibot-phone-debug.service](../../tuzibot_bringup/systemd/tuzibot-phone-debug.service)。用户服务启用 linger 后随系统启动，读取 `~/.config/tuzibot/phone-hardware.json` 和既有中转配置。配置按 USB 的稳定设备路径识别 CANable 和 IMU，沿用系统的 `can0-auto.service` 及 BlueZ。ROS 域为 167，DDS 限于本机。样机遥控使用 50 Hz SDO，100 Hz PDO 作为选用的验证入口。最高挡由本机配置的 `ble_max_speed` 指定。
 
 开机后网关广播蓝牙、接收 IMU，底盘保持停用。已有绑定的手机在遥控页连接「兔车蓝牙」后，车端确认驱动器应答和双轮零速，再启用底盘及差速控制器。手机在驱动器通电前连接时，页面会等待就绪。只有就绪后的新方向键操作才发速度。蓝牙断连和续约超时沿用原停车路径。
 

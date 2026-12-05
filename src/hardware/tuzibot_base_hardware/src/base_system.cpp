@@ -372,7 +372,7 @@ private:
         drive_->accept_pdo_feedback(pdo_transport_->receive(deadline));
       }
     }
-    drive_->enable(io_period_);
+    drive_->enable(io_period_, use_pdo_);
     const auto sample = drive_->active_feedback();
     {
       std::lock_guard<std::mutex> lock(mutex_);

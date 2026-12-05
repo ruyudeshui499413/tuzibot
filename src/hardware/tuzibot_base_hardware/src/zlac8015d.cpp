@@ -15,6 +15,7 @@ constexpr uint32_t axis_state_mask = 0x006f006f;
 constexpr uint32_t enabled_bits = 0x00040004;
 constexpr uint32_t alarm_bits = 0x00880088;
 constexpr uint16_t target_velocity = 0x60ff;
+constexpr uint16_t wheel_control_mode = 0x200f;
 constexpr uint32_t pdo_disabled = 1U << 31;
 constexpr std::array<uint16_t, 3> pdo_comm{0x1401, 0x1800, 0x1801};
 constexpr std::array<uint16_t, 3> pdo_map{0x1601, 0x1a00, 0x1a01};
@@ -358,7 +359,7 @@ bool Zlac8015d::reset_link()
   // 恢复总线后的第一条命令先停用，避免旧的控制字随通信恢复而生效。
   stop_required_ = true;
   download(control_word, 0, 2, 0);
-  set_velocity({0, 0});
+  clear_velocity();
   const auto deadline = Clock::now() + 600ms;
   do {
     const bool disabled = !(status() & enabled_bits) && upload(control_word, 0, 2) == 0 &&
@@ -376,7 +377,7 @@ bool Zlac8015d::reset_link()
   return false;
 }
 
-void Zlac8015d::enable(std::chrono::milliseconds io_period)
+void Zlac8015d::enable(std::chrono::milliseconds io_period, bool pdo_velocity)
 {
   inverted_inputs_ = upload(0x2030, 1, 2);
   stop_inputs_ = 0;
@@ -419,12 +420,14 @@ void Zlac8015d::enable(std::chrono::milliseconds io_period)
   try {
     stop_required_ = true;
     start_node();
-    download(0x200f, 0, 2, 1);
+    // RPDO 映射 60FF:01/02 对应异步轴控制，SDO 60FF:03 对应同步双轴控制。
+    const uint32_t control_mode = pdo_velocity ? 0 : 1;
+    download(wheel_control_mode, 0, 2, control_mode);
     download(0x6060, 0, 1, 3);
-    if (upload(0x200f, 0, 2) != 1 || upload(0x6061, 0, 1) != 3) {
-      throw std::runtime_error("驱动器未进入同步速度模式");
+    if (upload(wheel_control_mode, 0, 2) != control_mode || upload(0x6061, 0, 1) != 3) {
+      throw std::runtime_error("驱动器未进入指定的双轴速度模式");
     }
-    set_velocity({0, 0});
+    clear_velocity();
     confirm_zero_target();
     transition(0x06, 0x21);
     transition(0x07, 0x23);
@@ -441,6 +444,17 @@ void Zlac8015d::set_velocity(std::array<int16_t, 2> rpm)
   const uint32_t packed = uint32_t{static_cast<uint16_t>(rpm[1])} << 16 |
     static_cast<uint16_t>(rpm[0]);
   download(target_velocity, 3, 4, packed);
+}
+
+void Zlac8015d::clear_velocity()
+{
+  // 重连时驱动器可能已经重启，按照实读的轴控制模式清零。
+  if (upload(wheel_control_mode, 0, 2) == 0) {
+    download(target_velocity, 1, 4, 0);
+    download(target_velocity, 2, 4, 0);
+  } else {
+    set_velocity({0, 0});
+  }
 }
 
 bool Zlac8015d::parking_enabled()
@@ -471,7 +485,7 @@ bool Zlac8015d::stop() noexcept
     // 即使控制字超时，仍尝试清零速度并核对停用状态。
   }
   try {
-    set_velocity({0, 0});
+    clear_velocity();
     const bool stopped = !(status() & enabled_bits) && upload(control_word, 0, 2) == 0 &&
       upload(target_velocity, 1, 4) == 0 && upload(target_velocity, 2, 4) == 0;
     if (stopped) {

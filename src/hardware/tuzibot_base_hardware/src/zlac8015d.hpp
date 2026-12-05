@@ -59,7 +59,7 @@ public:
   std::array<uint32_t, 2> read_parameter(DriveParameter parameter);
   void set_parameter(DriveParameter parameter, const std::array<uint32_t, 2> & values);
   bool reset_link();
-  void enable(std::chrono::milliseconds io_period);
+  void enable(std::chrono::milliseconds io_period, bool pdo_velocity = false);
   void set_velocity(std::array<int16_t, 2> rpm);
   bool parking_enabled();
   void set_parking(bool enabled);
@@ -72,6 +72,7 @@ private:
   uint32_t exchange(can_frame request, uint8_t reply_code);
   uint32_t status();
   uint32_t healthy_status();
+  void clear_velocity();
   void transition(uint16_t control, uint16_t expected);
   void nmt(uint8_t command);
 
