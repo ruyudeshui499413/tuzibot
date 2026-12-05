@@ -50,8 +50,8 @@ class SimulatedDrive(Thread):
         self.socket.settimeout(0.001)
         self.registers = {(0x2000, 0): 100, (0x200f, 0): 1,
                           (0x2034, 1): 2, (0x2034, 2): 2, (0x2035, 0): 2840,
-                          (0x6077, 3): 0xfff50014, (0x6083, 1): 100, (0x6083, 2): 110,
-                          (0x6084, 1): 100, (0x6084, 2): 100,
+                          (0x6077, 3): 0xfff50014, (0x6083, 1): 80, (0x6083, 2): 110,
+                          (0x6084, 1): 80, (0x6084, 2): 90,
                           (0x201d, 1): 220, (0x201d, 2): 230,
                           (0x2018, 1): 50, (0x2018, 2): 55,
                           (0x201e, 1): 2500, (0x201e, 2): 2600}
@@ -129,9 +129,9 @@ class SimulatedDrive(Thread):
         else:
             value = int.from_bytes(data[4:], 'little')
             self.writes.append((index, subindex, value))
-            if key == (0x6084, 1) and value == 35:
+            if key == (0x6084, 1) and value == 100:
                 self.stale_deceleration_readback = self.registers[key]
-            if key == (0x6084, 2) and value == 35 and self.skip_right_deceleration_write:
+            if key == (0x6084, 2) and value == 100 and self.skip_right_deceleration_write:
                 self.skip_right_deceleration_write = False
                 return bytes([0x60]) + data[1:4] + bytes(4)
             self.registers[key] = value
@@ -213,10 +213,10 @@ def check(node, drive, fast_profile, use_pdo):
     print('实车插件成功加载为 inactive，初始阶段无驱动器写入', flush=True)
     assert hardware_state('active').ok
     assert drive.registers[(0x200f, 0)] == (0 if use_pdo else 1)
-    assert all(drive.registers[(0x6083, axis)] == 60 for axis in (1, 2))
-    assert all(drive.registers[(0x6084, axis)] == 35 for axis in (1, 2))
-    assert drive.writes.count((0x6084, 1, 35)) == 1
-    assert drive.writes.count((0x6084, 2, 35)) == 2
+    assert all(drive.registers[(0x6083, axis)] == 100 for axis in (1, 2))
+    assert all(drive.registers[(0x6084, axis)] == 100 for axis in (1, 2))
+    assert drive.writes.count((0x6084, 1, 100)) == 1
+    assert drive.writes.count((0x6084, 2, 100)) == 2
     assert all(drive.registers[(0x201d, axis)] == 280 for axis in (1, 2))
     assert all(drive.registers[(0x201e, axis)] == 2000 for axis in (1, 2))
     assert all(drive.registers[(0x2018, axis)] == 100 for axis in (1, 2))
@@ -294,8 +294,8 @@ def check(node, drive, fast_profile, use_pdo):
     switch_controller(False)
     assert hardware_state('inactive').ok
     assert drive.control == 0 and drive.targets == (0, 0)
-    assert [drive.registers[(0x6083, axis)] for axis in (1, 2)] == [100, 110]
-    assert all(drive.registers[(0x6084, axis)] == 100 for axis in (1, 2))
+    assert [drive.registers[(0x6083, axis)] for axis in (1, 2)] == [80, 110]
+    assert [drive.registers[(0x6084, axis)] for axis in (1, 2)] == [80, 90]
     assert [drive.registers[(0x201d, axis)] for axis in (1, 2)] == [220, 230]
     assert [drive.registers[(0x201e, axis)] for axis in (1, 2)] == [2500, 2600]
     assert [drive.registers[(0x2018, axis)] for axis in (1, 2)] == [50, 55]
@@ -359,11 +359,12 @@ def main():
 
     drive = SimulatedDrive()
     drive.start()
+    transport = [] if options.pdo else ['can_mode:=sdo']
     launch = Popen(['ros2', 'launch', 'tuzibot_base_hardware', 'base_control.launch.py',
                     'use_mock_hardware:=false', f'can_interface:={INTERFACE}',
-                    'can_mode:=pdo' if options.pdo else 'can_mode:=sdo',
+                    *transport,
                     'left_direction:=-1', 'right_direction:=1',
-                    'enable_parking:=true', 'driver_deceleration_ms:=35',
+                    'enable_parking:=true',
                     'driver_speed_kp:=280', 'driver_speed_ki:=2000',
                     'driver_speed_smoothing:=100',
                     'max_wheel_rpm:=120' if options.fast_profile else 'max_wheel_rpm:=10'],

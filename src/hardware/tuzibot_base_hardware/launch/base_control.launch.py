@@ -15,7 +15,7 @@ import xacro
 ARGUMENTS = {
     'use_mock_hardware': 'true',
     'can_interface': 'can0',
-    'can_mode': 'sdo',
+    'can_mode': 'pdo',
     'node_id': '5',
     'left_direction': 'unset',
     'right_direction': 'unset',
@@ -23,7 +23,7 @@ ARGUMENTS = {
     'right_counts_per_revolution': '16384',
     'max_wheel_rpm': '10',
     'driver_acceleration_ms': 'auto',
-    'driver_deceleration_ms': '0',
+    'driver_deceleration_ms': 'auto',
     'driver_speed_kp': 'auto',
     'driver_speed_ki': 'auto',
     'driver_speed_smoothing': 'auto',
@@ -33,9 +33,10 @@ ARGUMENTS = {
     'wheel_radius': 'auto',
 }
 
-# 本车 6.5 英寸轮的低速落地对照配置。
+# 本车驱动器的运行配置。
 ZLAC8015D_DEFAULTS = {
-    'driver_acceleration_ms': '60',
+    'driver_acceleration_ms': '100',
+    'driver_deceleration_ms': '100',
     'driver_speed_kp': '280',
     'driver_speed_ki': '2000',
     'driver_speed_smoothing': 'keep',

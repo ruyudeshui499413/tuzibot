@@ -68,13 +68,13 @@ ros2 launch tuzibot_bringup remote.launch.py transport:=ble ble_max_speed:=1.0 r
 
 正常松手、停止键、触摸取消、蓝牙断连和续约超时均清零速度目标。蓝牙模式下公网仍可用于查看和规划，车端拒绝公网速度请求。
 
-用 `driver_acceleration_ms` 和 `driver_deceleration_ms` 配置驱动器曲线，设为 `0` 时使用驱动器原值。实车蓝牙最高挡为 0.2 m/s 时，减速参数自动选择 35 ms。驱动器参数在使能前设置，停用确认后恢复进入本次测试前的值。旧版带软件曲线的停车数据可作为对照，新链路的点按转向、启停和制动距离待配重验证。[旧版停车参数对照](../../../tests/results/base-stop-tuning-2026-12-05.md)
+用 `driver_acceleration_ms` 和 `driver_deceleration_ms` 配置驱动器曲线，两项默认均为 100 ms。设为 `0` 时使用驱动器原值。驱动器参数在使能前设置，停用确认后恢复进入本次测试前的值。旧版带软件曲线的停车数据可作为对照，新链路的点按转向、启停和制动距离待配重验证。[旧版停车参数对照](../../../tests/results/base-stop-tuning-2026-12-05.md)
 
 实车蓝牙页提供「驻车」和「解除驻车」。操作前需等两轮停稳。底盘通过原 CAN 线程切换并读取 ZLAC8015D 的驻车模式 `2026:04`，切换确认后回传界面。驻车期间底盘屏蔽非零轮速指令，解除后需要重新按住方向键。参数变更在本次驱动器上电期间保留，程序不执行 EEPROM 保存。驻车保持能力以实车实测为准。
 
 ### 样机开机调试
 
-开发笔记本使用 [tuzibot-phone-debug.service](../../tuzibot_bringup/systemd/tuzibot-phone-debug.service)。用户服务启用 linger 后随系统启动，读取 `~/.config/tuzibot/phone-hardware.json` 和既有中转配置。配置按 USB 的稳定设备路径识别 CANable 和 IMU，沿用系统的 `can0-auto.service` 及 BlueZ。ROS 域为 167，DDS 限于本机。样机遥控使用 50 Hz SDO，100 Hz PDO 作为选用的验证入口。最高挡由本机配置的 `ble_max_speed` 指定。
+开发笔记本使用 [tuzibot-phone-debug.service](../../tuzibot_bringup/systemd/tuzibot-phone-debug.service)。用户服务启用 linger 后随系统启动，读取 `~/.config/tuzibot/phone-hardware.json` 和既有中转配置。配置按 USB 的稳定设备路径识别 CANable 和 IMU，沿用系统的 `can0-auto.service` 及 BlueZ。ROS 域为 167，DDS 限于本机。样机遥控使用 100 Hz PDO，最高挡由本机配置的 `ble_max_speed` 指定。
 
 开机后网关广播蓝牙、接收 IMU，底盘保持停用。已有绑定的手机在遥控页连接「兔车蓝牙」后，车端确认驱动器应答和双轮零速，再启用底盘及差速控制器。手机在驱动器通电前连接时，页面会等待就绪。只有就绪后的新方向键操作才发速度。蓝牙断连和续约超时沿用原停车路径。
 

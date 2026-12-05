@@ -32,7 +32,7 @@ ros2 launch tuzibot_base_hardware base_control.launch.py use_mock_hardware:=fals
 
 轮距和轮半径默认从展开的 Xacro 提取。实测标定后可传入米制 `wheel_separation` 和 `wheel_radius`。整车调试入口也支持这两个参数。
 
-底盘启动为本车 ZLAC8015D 选用 `driver_acceleration_ms:=60`，在使能前写入两轴 `6083:01/02` 并读回。实车可用 `driver_acceleration_ms:=0` 沿用驱动器原值。加速和减速时间分别配置，停用确认后恢复两轴进入本次会话前的值。整车入口默认使用底盘包选定的加速时间，也可显式覆盖。 [低速落地对照](../../../tests/results/base-ground-response-2026-12-05.md)
+底盘启动为本车 ZLAC8015D 设置 100 ms 加速与 100 ms 减速。使能前核对两轴的 `6083:01/02` 和 `6084:01/02`。可用 `driver_acceleration_ms` 和 `driver_deceleration_ms` 分别覆盖，设为 `0` 时沿用驱动器原值。停用确认后恢复两轴进入本次会话前的值。
 
 本车速度环配置为 `driver_speed_kp:=280` 和 `driver_speed_ki:=2000`，对应 ZLAC8015D 双轴对象 `201D` 和 `201E`。分别传入 `keep` 可沿用驱动器原值。与加减速时间相同，插件使能前写入并读回确认，停用后逐轴恢复。速度闭环在驱动器内运行。 [速度环落地实测](../../../tests/results/base-ground-speed-loop-2026-12-05.md)
 
@@ -58,9 +58,9 @@ ros2 control set_hardware_component_state TuzibotBase inactive
 
 ## 验证
 
-验证入口可加 `can_mode:=pdo` 选择 100 Hz。差速控制器与硬件循环使用 10 ms 周期。一帧 RPDO 写双轮目标 `60FF:01/02`，驱动器对应的轴控制模式为异步 `200F:00=0`。默认 SDO 链路使用同步双轴模式 `200F:00=1` 和组合目标 `60FF:03`。双轮位置和速度分别由两帧 TPDO 反馈。参数配置、状态检查、电流电压和停用确认通过 SDO。任一路 TPDO 超时后，硬件撤销就绪并按现有流程清零、停用和重新连接。
+底盘默认用 100 Hz PDO，差速控制器与硬件循环使用 10 ms 周期。一帧 RPDO 写双轮目标 `60FF:01/02`，驱动器对应的轴控制模式为异步 `200F:00=0`。双轮位置和速度分别由两帧 TPDO 反馈。参数配置、状态检查、电流电压和停用确认通过 SDO。任一路 TPDO 超时后，硬件撤销就绪并按现有流程清零、停用和重新连接。
 
-PDO 映射在双轴停用时临时配置并读回，停用后恢复原映射。蓝牙整车入口也接受 `can_mode:=pdo`，使用 100 Hz 的车端蓝牙控制定时器。默认入口使用 50 Hz SDO，配重带载连续运行是 PDO 方案的下一项现场验证。 [100 Hz 实车通信记录](../../../tests/results/base-pdo-100hz-2026-12-05.md)
+PDO 映射在双轴停用时临时配置并读回，停用后恢复原映射。蓝牙整车入口默认也使用 100 Hz 控制定时器。对照验证可显式选择 `can_mode:=sdo`。 [100 Hz 实车通信记录](../../../tests/results/base-pdo-100hz-2026-12-05.md)
 
 ```bash
 colcon test --packages-select tuzibot_base_hardware

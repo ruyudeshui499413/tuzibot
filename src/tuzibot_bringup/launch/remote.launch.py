@@ -22,10 +22,6 @@ def nodes(context):
         raise ValueError('蓝牙自动使能需要硬件模式和已开启的蓝牙遥控')
     speed = float(options['ble_max_speed'])
     wheel_limit = WHEEL_RPM[GEARS.index(speed)] if transport == 'ble' else 10
-    slow_hardware_ble = mode == 'hardware' and transport == 'ble' and speed == 0.2
-    deceleration = options['driver_deceleration_ms']
-    if deceleration == 'auto':
-        deceleration = '35' if slow_hardware_ble else '0'
     actions = []
     if mode != 'gazebo':
         can_interface = options['can_interface']
@@ -47,7 +43,7 @@ def nodes(context):
             'node_id': options['node_id'],
             'max_wheel_rpm': str(wheel_limit),
             'driver_acceleration_ms': options['driver_acceleration_ms'],
-            'driver_deceleration_ms': deceleration,
+            'driver_deceleration_ms': options['driver_deceleration_ms'],
             'driver_speed_kp': options['driver_speed_kp'],
             'driver_speed_ki': options['driver_speed_ki'],
             'driver_speed_smoothing': options['driver_speed_smoothing'],
@@ -101,7 +97,7 @@ def generate_launch_description():
         DeclareLaunchArgument('ble_adapter', default_value='hci0'),
         DeclareLaunchArgument('relay_enabled', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('can_interface', default_value='auto'),
-        DeclareLaunchArgument('can_mode', default_value='sdo', choices=['sdo', 'pdo']),
+        DeclareLaunchArgument('can_mode', default_value='pdo', choices=['sdo', 'pdo']),
         DeclareLaunchArgument('can_device', default_value='',
                               description='自动使能时核验的 CANable 稳定设备路径。'),
         DeclareLaunchArgument('node_id', default_value='5'),
@@ -110,7 +106,7 @@ def generate_launch_description():
         DeclareLaunchArgument('driver_acceleration_ms', default_value='auto',
                               description='驱动器加速时间，毫秒。auto 使用底盘启动配置，0 沿用驱动器原值。'),
         DeclareLaunchArgument('driver_deceleration_ms', default_value='auto',
-                              description='驱动器减速时间，毫秒。auto 对 0.2 m/s 实车蓝牙使用 35，其余沿用原值。'),
+                              description='驱动器减速时间，毫秒。auto 使用底盘启动配置，0 沿用驱动器原值。'),
         DeclareLaunchArgument('driver_speed_kp', default_value='auto',
                               description='驱动器速度环 Kp。auto 使用底盘配置，keep 沿用驱动器原值。'),
         DeclareLaunchArgument('driver_speed_ki', default_value='auto',

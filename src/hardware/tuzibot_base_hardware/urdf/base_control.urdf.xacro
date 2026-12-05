@@ -2,7 +2,7 @@
 <robot name="tuzibot_base" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="use_mock_hardware" default="true"/>
   <xacro:arg name="can_interface" default="can0"/>
-  <xacro:arg name="can_mode" default="sdo"/>
+  <xacro:arg name="can_mode" default="pdo"/>
   <xacro:arg name="node_id" default="5"/>
   <xacro:arg name="left_direction" default="unset"/>
   <xacro:arg name="right_direction" default="unset"/>
