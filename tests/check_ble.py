@@ -177,7 +177,7 @@ def check(verify_advertising=True):
             sequence += 1
             gateway.ble_command(peer, frame(nonce, key, sequence, RELEASE))
             wait_for(lambda: samples['command'] == 0.0, '松手未直接给零速目标', timeout=.24)
-            wait_for(lambda: abs(samples['wheel']) < .01, '模拟轮未按限幅停稳', timeout=4.0)
+            wait_for(lambda: abs(samples['wheel']) < .01, '模拟轮未按限幅停稳', timeout=2.0)
             wait_for(lambda: gateway.ble_target is None, '松手后未确认双轮停稳')
             sequence += 1
             gateway.ble_command(peer, frame(nonce, key, sequence, START, gear=0, direction=LEFT))
