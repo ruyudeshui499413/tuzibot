@@ -47,6 +47,6 @@ ROS_DOMAIN_ID=161 ROS_LOCALHOST_ONLY=1 unshare -Urn bash -c '
 [架空 S 曲线启停初测](results/base-s-curve-stand-2026-12-05.md)记录实车 0.2 m/s 档的双轮反馈、松手停稳与换向时序。
 [停车参数对照](results/base-stop-tuning-2026-12-05.md)记录六组参数的收尾轮速、停稳时间和供电反馈。
 
-在上面的虚拟 CAN 命令末尾给 `check_base_control_vcan.py` 加 `--fast-profile`，用真实底盘插件验证标准控制器的车速限制、直行 116 rpm 目标、转弯时按 120 rpm 轮速上限同比例缩放、指令超时和故障停用。
+在上面的虚拟 CAN 命令末尾给 `check_base_control_vcan.py` 加 `--fast-profile`，用真实底盘插件验证标准控制器的限速和启动加速度限制、直行 116 rpm 目标、转弯时按 120 rpm 轮速上限同比例缩放、指令超时和故障停用。
 
-加 `--pdo` 可验证 100 Hz RPDO 给定和双路 TPDO 反馈。检查两轮符号、位置反馈、清零读回、单路反馈中断后停用、映射恢复和重连后拒绝旧指令。两个选项可同时使用。 [停用状态的实车 PDO 通信测试](results/base-pdo-100hz-2026-12-05.md)
+加 `--pdo` 可用默认节点 1 和模拟的 200 ms 掉线保护验证 100 Hz RPDO 给定和双路 TPDO 反馈。检查默认启动沿用驱动器调速参数、两轮符号、位置反馈、清零读回、单路反馈中断后停用、映射恢复及重连后拒绝旧指令。两个选项可同时使用。 [停用状态的实车 PDO 通信测试](results/base-pdo-100hz-2026-12-05.md)

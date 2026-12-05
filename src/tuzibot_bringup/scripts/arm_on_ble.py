@@ -18,7 +18,7 @@ class BleActivation(Node):
     def __init__(self):
         super().__init__('tuzibot_ble_activation')
         self.interface = self.declare_parameter('can_interface', 'can0').value
-        self.node_id = self.declare_parameter('node_id', 5).value
+        self.node_id = self.declare_parameter('node_id', 1).value
         self.device = self.declare_parameter('can_device', '').value
         self.session_at = None
         self.create_subscription(Bool, '/tuzibot/remote/ble_authenticated', self.on_session, 1)

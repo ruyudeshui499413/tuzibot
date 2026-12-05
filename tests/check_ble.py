@@ -177,7 +177,7 @@ def check(verify_advertising=True):
             sequence += 1
             gateway.ble_command(peer, frame(nonce, key, sequence, RELEASE))
             wait_for(lambda: samples['command'] == 0.0, '松手未直接给零速目标', timeout=.24)
-            wait_for(lambda: abs(samples['wheel']) < .01, '模拟轮未停', timeout=.5)
+            wait_for(lambda: abs(samples['wheel']) < .01, '模拟轮未按限幅停稳', timeout=2.0)
             wait_for(lambda: gateway.ble_target is None, '松手后未确认双轮停稳')
             sequence += 1
             gateway.ble_command(peer, frame(nonce, key, sequence, START, gear=0, direction=LEFT))
@@ -215,7 +215,7 @@ def check(verify_advertising=True):
             gateway.ble_command(peer, frame(nonce, key, sequence, STOP, gear=0))
             wait_for(lambda: samples['command'] == 0.0, '换向测试后未清零', timeout=.24)
             # 等待上一方向的停稳确认，避免把下一个用例当成再次换向。
-            sleep(.30)
+            wait_for(lambda: gateway.ble_target is None, '未确认倒车停稳')
             print('前进切倒车先减速停稳，再反向起步', flush=True)
 
             sequence += 1

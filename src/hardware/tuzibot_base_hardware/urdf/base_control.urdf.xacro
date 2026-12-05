@@ -3,7 +3,7 @@
   <xacro:arg name="use_mock_hardware" default="true"/>
   <xacro:arg name="can_interface" default="can0"/>
   <xacro:arg name="can_mode" default="pdo"/>
-  <xacro:arg name="node_id" default="5"/>
+  <xacro:arg name="node_id" default="1"/>
   <xacro:arg name="left_direction" default="unset"/>
   <xacro:arg name="right_direction" default="unset"/>
   <xacro:arg name="left_counts_per_revolution" default="16384"/>

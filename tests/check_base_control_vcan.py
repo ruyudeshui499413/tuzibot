@@ -27,15 +27,21 @@ INTERFACE = 'vcan_tuzi'
 FRAME = Struct('=IB3x8s')
 COMPONENT = 'TuzibotBase'
 CONTROLLER = 'diff_drive_controller'
+NODE_ID = 1
 PDO_INITIAL = {
-    (0x1401, 1): (4, 0x305), (0x1401, 2): (1, 255),
+    (0x1401, 1): (4, 0x300 + NODE_ID), (0x1401, 2): (1, 255),
     (0x1601, 0): (1, 0), (0x1601, 1): (4, 0), (0x1601, 2): (4, 0),
-    (0x1800, 1): (4, 0x185), (0x1800, 2): (1, 255),
+    (0x1800, 1): (4, 0x180 + NODE_ID), (0x1800, 2): (1, 255),
     (0x1800, 3): (2, 0), (0x1800, 5): (2, 0),
     (0x1A00, 0): (1, 1), (0x1A00, 1): (4, 0x606C0320), (0x1A00, 2): (4, 0),
-    (0x1801, 1): (4, 0x285), (0x1801, 2): (1, 255),
+    (0x1801, 1): (4, 0x280 + NODE_ID), (0x1801, 2): (1, 255),
     (0x1801, 3): (2, 0), (0x1801, 5): (2, 0),
     (0x1A01, 0): (1, 0), (0x1A01, 1): (4, 0), (0x1A01, 2): (4, 0),
+}
+STORED_TUNING = {
+    (0x6083, 1): 80, (0x6083, 2): 110, (0x6084, 1): 80, (0x6084, 2): 90,
+    (0x201d, 1): 220, (0x201d, 2): 230, (0x201e, 1): 2500, (0x201e, 2): 2600,
+    (0x2018, 1): 50, (0x2018, 2): 55,
 }
 
 
@@ -48,13 +54,9 @@ class SimulatedDrive(Thread):
         self.socket = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
         self.socket.bind((INTERFACE,))
         self.socket.settimeout(0.001)
-        self.registers = {(0x2000, 0): 100, (0x200f, 0): 1,
+        self.registers = {(0x2000, 0): 200, (0x200f, 0): 1,
                           (0x2034, 1): 2, (0x2034, 2): 2, (0x2035, 0): 2840,
-                          (0x6077, 3): 0xfff50014, (0x6083, 1): 80, (0x6083, 2): 110,
-                          (0x6084, 1): 80, (0x6084, 2): 90,
-                          (0x201d, 1): 220, (0x201d, 2): 230,
-                          (0x2018, 1): 50, (0x2018, 2): 55,
-                          (0x201e, 1): 2500, (0x201e, 2): 2600}
+                          (0x6077, 3): 0xfff50014, **STORED_TUNING}
         self.registers.update({key: value for key, (_, value) in PDO_INITIAL.items()})
         self.control = 0
         self.targets = (0, 0)
@@ -77,13 +79,13 @@ class SimulatedDrive(Thread):
                     can_id, size, data = -1, 0, b''
                 if self.silent.is_set():
                     continue
-                if can_id == 0 and size == 2 and data[1] == 5:
+                if can_id == 0 and size == 2 and data[1] == NODE_ID:
                     self.operational = data[0] == 1
-                elif can_id == 0x605 and size == 8:
-                    self.socket.send(FRAME.pack(0x585, 8, self.reply(data)))
-                elif (can_id == 0x305 and size == 8 and self.operational and
+                elif can_id == 0x600 + NODE_ID and size == 8:
+                    self.socket.send(FRAME.pack(0x580 + NODE_ID, 8, self.reply(data)))
+                elif (can_id == 0x300 + NODE_ID and size == 8 and self.operational and
                       self.registers[(0x1601, 0)] == 2 and
-                      self.registers[(0x1401, 1)] == 0x305):
+                      self.registers[(0x1401, 1)] == can_id):
                     assert [self.registers[(0x1601, i)] for i in (1, 2)] == [0x60FF0120, 0x60FF0220]
                     targets = tuple(int.from_bytes(data[i:i+4], 'little', signed=True) for i in (0, 4))
                     self.pdo_targets.append((monotonic(), targets))
@@ -213,16 +215,19 @@ def check(node, drive, fast_profile, use_pdo):
     print('实车插件成功加载为 inactive，初始阶段无驱动器写入', flush=True)
     assert hardware_state('active').ok
     assert drive.registers[(0x200f, 0)] == (0 if use_pdo else 1)
-    assert all(drive.registers[(0x6083, axis)] == 100 for axis in (1, 2))
-    assert all(drive.registers[(0x6084, axis)] == 100 for axis in (1, 2))
-    assert drive.writes.count((0x6084, 1, 100)) == 1
-    assert drive.writes.count((0x6084, 2, 100)) == 2
-    assert all(drive.registers[(0x201d, axis)] == 280 for axis in (1, 2))
-    assert all(drive.registers[(0x201e, axis)] == 2000 for axis in (1, 2))
-    assert all(drive.registers[(0x2018, axis)] == 100 for axis in (1, 2))
-    enable_index = drive.writes.index((0x6040, 0, 15))
-    assert all((index, sub, value) in drive.writes[:enable_index]
-               for index, value in ((0x201d, 280), (0x201e, 2000)) for sub in (1, 2))
+    if use_pdo:
+        assert not any((index, sub) in STORED_TUNING for index, sub, _ in drive.writes)
+        assert all(drive.registers[key] == value for key, value in STORED_TUNING.items())
+        print('节点 1 与 200 ms 掉线保护通过，默认启动沿用已存驱动器参数', flush=True)
+    else:
+        enable_index = drive.writes.index((0x6040, 0, 15))
+        overrides = {0x6083: 100, 0x6084: 100, 0x201d: 280, 0x201e: 2000, 0x2018: 100}
+        for index, value in overrides.items():
+            for axis in (1, 2):
+                assert drive.registers[(index, axis)] == value
+                assert (index, axis, value) in drive.writes[:enable_index]
+        assert drive.writes.count((0x6084, 1, 100)) == 1
+        assert drive.writes.count((0x6084, 2, 100)) == 2
     power = []
     node.create_subscription(DiagnosticArray, '/tuzibot/base/power', power.append, qos_profile_sensor_data)
     await_condition(lambda: power, '未转发驱动器供电反馈')
@@ -245,20 +250,24 @@ def check(node, drive, fast_profile, use_pdo):
     subscription = node.create_subscription(Odometry, f'/{CONTROLLER}/odom', odometry.append, 10)
     publisher = node.create_publisher(Twist, '/cmd_vel', 10)
     await_condition(lambda: publisher.get_subscription_count() > 0, '速度话题未连通')
+
+    def send_for(command, duration):
+        end = monotonic() + duration
+        while monotonic() < end:
+            publisher.publish(command)
+            rclpy.spin_once(node, timeout_sec=0.025)
+
     command = Twist()
     command.linear.x = 1.2 if fast_profile else 0.2
-    end = monotonic() + 0.45
-    while monotonic() < end:
-        publisher.publish(command)
-        rclpy.spin_once(node, timeout_sec=0.025)
+    send_for(command, 1.95 if fast_profile else 0.45)
     if fast_profile:
         assert drive.targets == (-116, 116), '差速控制器未限制车体线速度'
         first_target = next(value for index, subindex, value in drive.writes
                             if (index, subindex) == (0x60ff, 3) and value)
-        assert first_target == 0x0074ff8c, '首帧目标未直接下发至驱动器'
+        assert 0 < first_target >> 16 <= 5, '启动给定未受差速控制器的加速度限制'
         command.angular.z = 1.1
-        publisher.publish(command)
-        await_condition(lambda: drive.targets == (-79, 120), '转弯时未按轮速上限同比例缩放')
+        send_for(command, 0.78)
+        assert drive.targets == (-79, 120), '转弯时未按轮速上限同比例缩放'
         command.linear.x = 1.0
         command.angular.z = 0.0
     else:
@@ -278,6 +287,8 @@ def check(node, drive, fast_profile, use_pdo):
     def set_parking(enabled):
         return call(SetBool, '/tuzibot/base/set_parking', SetBool.Request(data=enabled)).success
 
+    # 等待零速给定和随后返回的轮速反馈都进入硬件插件。
+    send_for(Twist(), .12)
     assert set_parking(True) and drive.registers[(0x2026, 4)] == 1
     publisher.publish(command)
     end = monotonic() + .32
@@ -289,16 +300,13 @@ def check(node, drive, fast_profile, use_pdo):
     await_condition(lambda: drive.targets != (0, 0), '解除驻车后新速度指令未生效')
     assert not set_parking(True)
     await_condition(lambda: drive.targets == (0, 0), '驻车联锁试验后目标未归零')
+    send_for(Twist(), .12)
     print('真实硬件插件在虚拟 CAN 下确认驻车、速度联锁及解除驻车', flush=True)
 
     switch_controller(False)
     assert hardware_state('inactive').ok
     assert drive.control == 0 and drive.targets == (0, 0)
-    assert [drive.registers[(0x6083, axis)] for axis in (1, 2)] == [80, 110]
-    assert [drive.registers[(0x6084, axis)] for axis in (1, 2)] == [80, 90]
-    assert [drive.registers[(0x201d, axis)] for axis in (1, 2)] == [220, 230]
-    assert [drive.registers[(0x201e, axis)] for axis in (1, 2)] == [2500, 2600]
-    assert [drive.registers[(0x2018, axis)] for axis in (1, 2)] == [50, 55]
+    assert all(drive.registers[key] == value for key, value in STORED_TUNING.items())
     if use_pdo:
         assert all(drive.registers[key] == value for key, (_, value) in PDO_INITIAL.items())
     assert hardware_state('active').ok
@@ -332,10 +340,8 @@ def check(node, drive, fast_profile, use_pdo):
     assert link[-1] and drive.control == 15
     assert drive.writes[write_index] == (0x6040, 0, 0)
     assert not any(value for i, sub, value in drive.writes[write_index:] if (i, sub) == (0x60ff, 3))
-    publisher.publish(Twist())
-    end = monotonic() + .12
-    while monotonic() < end:
-        rclpy.spin_once(node, timeout_sec=.02)
+    # 先撤销旧目标，给控制器足够的时间按车体减速度上限回到零。
+    send_for(Twist(), 1.95 if fast_profile else .5)
     publisher.publish(command)
     await_condition(lambda: drive.targets != (0, 0), 'CAN 恢复后新指令未生效')
     print('CAN 超时后自动重连，先清零，持续旧速度无效，新指令可用', flush=True)
@@ -359,14 +365,15 @@ def main():
 
     drive = SimulatedDrive()
     drive.start()
-    transport = [] if options.pdo else ['can_mode:=sdo']
+    overrides = [] if options.pdo else [
+        'can_mode:=sdo', 'driver_acceleration_ms:=100', 'driver_deceleration_ms:=100',
+        'driver_speed_kp:=280', 'driver_speed_ki:=2000', 'driver_speed_smoothing:=100',
+    ]
     launch = Popen(['ros2', 'launch', 'tuzibot_base_hardware', 'base_control.launch.py',
                     'use_mock_hardware:=false', f'can_interface:={INTERFACE}',
-                    *transport,
+                    *overrides,
                     'left_direction:=-1', 'right_direction:=1',
                     'enable_parking:=true',
-                    'driver_speed_kp:=280', 'driver_speed_ki:=2000',
-                    'driver_speed_smoothing:=100',
                     'max_wheel_rpm:=120' if options.fast_profile else 'max_wheel_rpm:=10'],
                    stdout=PIPE, stderr=STDOUT,
                    text=True)

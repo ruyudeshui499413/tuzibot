@@ -16,30 +16,21 @@ ARGUMENTS = {
     'use_mock_hardware': 'true',
     'can_interface': 'can0',
     'can_mode': 'pdo',
-    'node_id': '5',
+    'node_id': '1',
     'left_direction': 'unset',
     'right_direction': 'unset',
     'left_counts_per_revolution': '16384',
     'right_counts_per_revolution': '16384',
     'max_wheel_rpm': '10',
-    'driver_acceleration_ms': 'auto',
-    'driver_deceleration_ms': 'auto',
-    'driver_speed_kp': 'auto',
-    'driver_speed_ki': 'auto',
-    'driver_speed_smoothing': 'auto',
+    'driver_acceleration_ms': '0',
+    'driver_deceleration_ms': '0',
+    'driver_speed_kp': 'keep',
+    'driver_speed_ki': 'keep',
+    'driver_speed_smoothing': 'keep',
     'enable_parking': 'false',
     'cmd_vel_topic': '/cmd_vel',
     'wheel_separation': 'auto',
     'wheel_radius': 'auto',
-}
-
-# 本车驱动器的运行配置。
-ZLAC8015D_DEFAULTS = {
-    'driver_acceleration_ms': '100',
-    'driver_deceleration_ms': '100',
-    'driver_speed_kp': '280',
-    'driver_speed_ki': '2000',
-    'driver_speed_smoothing': 'keep',
 }
 
 
@@ -64,9 +55,6 @@ def wheel_geometry(description, settings):
 
 def create_nodes(context):
     settings = {name: context.launch_configurations[name] for name in ARGUMENTS}
-    for name, value in ZLAC8015D_DEFAULTS.items():
-        if settings[name] == 'auto':
-            settings[name] = value
     mock = settings['use_mock_hardware']
     mode = settings['can_mode']
     if mode not in ('sdo', 'pdo'):

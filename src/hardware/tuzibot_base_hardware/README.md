@@ -22,7 +22,7 @@ ros2 launch tuzibot_base_hardware base_control.launch.py
 
 ## 实车接入
 
-启动时填入左右轮实测方向。下方命令用两个环境变量提供参数，各取 `1` 或 `-1`，使 ROS 关节正转对应小车向前。默认 CAN 接口是 `can0`，节点号为 5，波特率由系统 CAN 接口配置。两轮分辨率分别用 `left_counts_per_revolution` 和 `right_counts_per_revolution` 传入，暂用 16384，右轮已做一圈位置模式台架验证。速度上限 `max_wheel_rpm` 初始设为 10 rpm。控制器几何参数采用当前模型的 490 mm 轮距和 82.55 mm 名义轮半径。
+启动时填入左右轮实测方向。下方命令用两个环境变量提供参数，各取 `1` 或 `-1`，使 ROS 关节正转对应小车向前。默认 CAN 接口是 `can0`，节点号为 1，本车的系统 CAN 接口设为 500 kbit/s。两轮分辨率分别用 `left_counts_per_revolution` 和 `right_counts_per_revolution` 传入，暂用 16384，右轮已做一圈位置模式台架验证。速度上限 `max_wheel_rpm` 初始设为 10 rpm。控制器几何参数采用当前模型的 490 mm 轮距和 82.55 mm 名义轮半径。
 
 ```bash
 ros2 launch tuzibot_base_hardware base_control.launch.py use_mock_hardware:=false \
@@ -32,13 +32,11 @@ ros2 launch tuzibot_base_hardware base_control.launch.py use_mock_hardware:=fals
 
 轮距和轮半径默认从展开的 Xacro 提取。实测标定后可传入米制 `wheel_separation` 和 `wheel_radius`。整车调试入口也支持这两个参数。
 
-底盘启动为本车 ZLAC8015D 设置 100 ms 加速与 100 ms 减速。使能前核对两轴的 `6083:01/02` 和 `6084:01/02`。可用 `driver_acceleration_ms` 和 `driver_deceleration_ms` 分别覆盖，设为 `0` 时沿用驱动器原值。停用确认后恢复两轴进入本次会话前的值。
+启动时使用 ZLAC8015D 已保存的电机和调速参数。本车在停用状态下复位后读回的参数为两轮霍尔偏移 0°（试用值）、加速和减速时间均为 10 ms、速度环 Kp 为 220、Ki 为 2500、速度平滑值为 50，CAN 通讯掉线保护 `2000:00` 为 200 ms。
 
-本车速度环配置为 `driver_speed_kp:=280` 和 `driver_speed_ki:=2000`，对应 ZLAC8015D 双轴对象 `201D` 和 `201E`。分别传入 `keep` 可沿用驱动器原值。与加减速时间相同，插件使能前写入并读回确认，停用后逐轴恢复。速度闭环在驱动器内运行。 [速度环落地实测](../../../tests/results/base-ground-speed-loop-2026-12-05.md)
+`driver_acceleration_ms` 和 `driver_deceleration_ms` 默认传入 `0`，`driver_speed_kp`、`driver_speed_ki` 和 `driver_speed_smoothing` 默认传入 `keep`。台架诊断可显式覆盖对应对象 `6083`、`6084`、`201D`、`201E` 和 `2018`。插件使能前逐轴写入并读回，停用确认后恢复进入本次会话前的值。
 
-速度平滑诊断可通过 `driver_speed_smoothing` 设置双轴对象 `2018`。本车配置为 `keep`，驱动器读值为 50。插件在使能前核对测试值，停用后恢复各轴原值。 [点按迟滞对照](../../../tests/results/base-ground-turn-delay-2026-12-05.md)
-
-插件逐轴写入并确认，未生效时只重写该轴一次。使能前复核两轴参数及精确零速，异常会报告对象或轮速读值。 [配重落地测试](../../../tests/results/base-ground-ballast-2026-12-05.md)
+启停与转向先在[差速控制器配置](config/controllers.yaml)中调试。线加速度和减速度上限均为 0.60 m/s²，角加速度和减速度上限均为 1.50 rad/s²。
 
 实车启动进入 `inactive`。两轮架空并固定轮轴后，依次激活硬件组件和差速控制器。停止时先停用差速控制器，再停用硬件。
 
@@ -50,9 +48,9 @@ ros2 control switch_controllers --deactivate diff_drive_controller
 ros2 control set_hardware_component_state TuzibotBase inactive
 ```
 
-- 激活时检查两侧霍尔、故障、零速和驱动器通讯掉线时间，再准备同步速度模式、将两轴目标清零，逐步使能并核对状态字。
-- 工作线程独占当前驱动器的 SDO 请求，目标周期 20 ms。每周期读取两轴状态和反馈，再用一个对象写两轴目标速度。并行台架诊断程序需要与实车控制分时使用。
-- 车体速度指令超时 250 ms 后，控制器将目标归零。CAN 传输中断后发布 `/tuzibot/base/can_ready` 为假，每隔约 0.5 秒按接口名重新打开 SocketCAN。恢复后先清控制字和目标速度，确认停用、两轮零速、急停与报警状态，再恢复已激活组件的使能。重建编码器基准以避免断线期间的读数跳变。控制器先给出零指令，随后才接受新运动指令。
+- 激活时检查两侧霍尔、故障、零速和驱动器通讯掉线时间，再按链路准备速度模式、将两轴目标清零，逐步使能并核对状态字。
+- 工作线程独占驱动器通讯，正常控制用 100 Hz PDO，参数和诊断用 SDO。独立台架诊断与实车控制分时使用。
+- 车体速度指令超时 250 ms 后，差速控制器以零为目标，按减速度限值收速。CAN 传输中断后发布 `/tuzibot/base/can_ready` 为假，每隔约 0.5 秒按接口名重新打开 SocketCAN。恢复后先清控制字和目标速度，确认停用、两轮零速、急停与报警状态，再恢复已激活组件的使能。重建编码器基准以避免断线期间的读数跳变。控制器先给出零指令，随后才接受新运动指令。
 - 驱动器报警、实体急停和控制循环超时进入故障停用。驱动器掉线保护在激活前校验，实体停机行为需按装车工况实测。本包运行期间不写 EEPROM。
 - 现阶段保留 [原右轮只读诊断入口](../tuzibot_base/README.md)，用于通电检查和独立台架排查。
 
